@@ -1,5 +1,6 @@
 package hudson.plugins.android_emulator;
 
+import hudson.EnvVars;
 import hudson.FilePath;
 import hudson.Functions;
 import hudson.Launcher;
@@ -25,6 +26,7 @@ import java.io.IOException;
 import java.io.OutputStream;
 import java.io.PrintStream;
 import java.io.Serializable;
+import java.util.Locale;
 import java.util.Map;
 import java.util.regex.Pattern;
 import jenkins.security.MasterToSlaveCallable;
@@ -244,13 +246,14 @@ class EmulatorConfig implements Serializable {
     /**
      * Gets a task that ensures that an Android AVD exists for this instance's configuration.
      *
+     * @param buildEnv Environment of the build.
      * @param androidSdk  The Android SDK to use.
      * @param listener The listener to use for logging.
      * @return A Callable that will handle the detection/creation of an appropriate AVD.
      */
-    public Callable<Boolean, AndroidEmulatorException> getEmulatorCreationTask(AndroidSdk androidSdk,
+    public Callable<Boolean, AndroidEmulatorException> getEmulatorCreationTask(EnvVars buildEnv, AndroidSdk androidSdk,
                                                                                BuildListener listener) {
-        return new EmulatorCreationTask(androidSdk, listener);
+        return new EmulatorCreationTask(buildEnv, androidSdk, listener);
     }
 
     /**
@@ -434,12 +437,14 @@ class EmulatorConfig implements Serializable {
     private final class EmulatorCreationTask extends MasterToSlaveCallable<Boolean, AndroidEmulatorException> {
 
         private static final long serialVersionUID = 1L;
+        private final EnvVars buildEnv;
         private final AndroidSdk androidSdk;
 
         private final TaskListener listener;
         private transient PrintStream logger;
 
-        public EmulatorCreationTask(AndroidSdk androidSdk, TaskListener listener) {
+        public EmulatorCreationTask(EnvVars buildEnv, AndroidSdk androidSdk, TaskListener listener) {
+            this.buildEnv = buildEnv;
             this.androidSdk = androidSdk;
             this.listener = listener;
         }
@@ -566,6 +571,7 @@ class EmulatorConfig implements Serializable {
             final Process process;
             try {
                 ProcessBuilder procBuilder = new ProcessBuilder(builder.toList());
+                addBuildEnvironment(procBuilder.environment());
                 if (androidSdk.hasKnownRoot()) {
                     procBuilder.environment().put("AVDMANAGER_OPTS", "-Dcom.android.sdkmanager.toolsdir=" + androidSdk.getSdkRoot() + "/tools/bin");
                     procBuilder.environment().put(Constants.ENV_VAR_ANDROID_SDK_ROOT, androidSdk.getSdkRoot());
@@ -652,6 +658,23 @@ class EmulatorConfig implements Serializable {
 
             // Done!
             return false;
+        }
+
+        /**
+         * Adds the variables of the build to the given process environment, e.g. so that the JDK
+         * selected for the job is used.
+         *
+         * The build's {@code ANDROID_*} variables are left out: they could make the tool create the
+         * AVD in another directory than the one where we look for it.
+         */
+        private void addBuildEnvironment(Map<String, String> processEnv) {
+            final EnvVars overrides = new EnvVars(buildEnv);
+            overrides.keySet().removeIf(name -> name.toUpperCase(Locale.ROOT).startsWith("ANDROID_"));
+
+            // As a Launcher does, prepend entries such as "PATH+TOOL" to the actual variable
+            final EnvVars env = new EnvVars(processEnv);
+            env.overrideExpandingAll(overrides);
+            processEnv.putAll(env);
         }
 
         private boolean createSdCard(File homeDir) {

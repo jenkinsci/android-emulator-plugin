@@ -59,22 +59,23 @@ public class SdkInstaller {
     /**
      * Downloads and installs the Android SDK on the machine we're executing on.
      *
+     * @param buildEnv Environment of the build, which the SDK tools will run with.
      * @param launcher
      * @param listener
      * @param androidSdkHome
      * @return An {@code AndroidSdk} object for the newly-installed SDK.
      */
-    public static AndroidSdk install(Launcher launcher, BuildListener listener, String androidSdkHome)
+    public static AndroidSdk install(EnvVars buildEnv, Launcher launcher, BuildListener listener, String androidSdkHome)
             throws SdkInstallationException, IOException, InterruptedException {
         Semaphore semaphore = acquireLock();
         try {
-            return doInstall(launcher, listener, androidSdkHome);
+            return doInstall(buildEnv, launcher, listener, androidSdkHome);
         } finally {
             semaphore.release();
         }
     }
 
-    private static AndroidSdk doInstall(Launcher launcher, BuildListener listener, String androidSdkHome)
+    private static AndroidSdk doInstall(EnvVars buildEnv, Launcher launcher, BuildListener listener, String androidSdkHome)
             throws SdkInstallationException, IOException, InterruptedException {
         // We should install the SDK on the current build machine
         final Node node = Computer.currentComputer().getNode();
@@ -106,7 +107,7 @@ public class SdkInstaller {
             // Get the latest platform-tools
             components.add("platform-tool");
 
-            String buildTools = getBuildToolsPackageName(logger, launcher, sdk);
+            String buildTools = getBuildToolsPackageName(logger, buildEnv, launcher, sdk);
             if (buildTools != null) {
                 components.add(buildTools);
             }
@@ -117,7 +118,7 @@ public class SdkInstaller {
             components.add("emulator");
 
             // Install the lot
-            installComponent(logger, launcher, sdk, components);
+            installComponent(logger, buildEnv, launcher, sdk, components);
 
 
             // As this SDK will not be used manually, opt out of the stats gathering;
@@ -142,12 +143,12 @@ public class SdkInstaller {
     }
 
     @SuppressFBWarnings("DM_DEFAULT_ENCODING")
-    private static String getBuildToolsPackageName(PrintStream logger, Launcher launcher, AndroidSdk sdk)
+    private static String getBuildToolsPackageName(PrintStream logger, EnvVars buildEnv, Launcher launcher, AndroidSdk sdk)
     throws IOException, InterruptedException {
         ByteArrayOutputStream output = new ByteArrayOutputStream();
         final SdkCliCommand sdkListComponentsCmd = SdkCliCommandFactory.getCommandsForSdk(sdk)
                 .getListSdkComponentsCommand();
-        Utils.runAndroidTool(launcher, output, logger, sdk, sdkListComponentsCmd, null);
+        Utils.runAndroidTool(launcher, buildEnv, output, logger, sdk, sdkListComponentsCmd, null);
         return Utils.getPatternWithHighestSuffixedVersionNumberInMultiLineInput(output.toString(), "build-tools");
     }
 
@@ -195,12 +196,13 @@ public class SdkInstaller {
      * Installs the given SDK component(s) into the given installation.
      *
      * @param logger Logs things.
+     * @param buildEnv Environment of the build, which the SDK tools will run with.
      * @param launcher Used to launch tasks on the remote node.
      * @param sdk Root of the SDK installation to install components for.
      * @param components Name of the component(s) to install.
      */
     @SuppressFBWarnings("DM_DEFAULT_ENCODING")
-    private static void installComponent(PrintStream logger, Launcher launcher, AndroidSdk sdk,
+    private static void installComponent(PrintStream logger, EnvVars buildEnv, Launcher launcher, AndroidSdk sdk,
             final List<String> components) throws IOException, InterruptedException {
         String proxySettings = getProxySettings();
 
@@ -211,7 +213,7 @@ public class SdkInstaller {
         ArgumentListBuilder cmd = Utils.getToolCommand(sdk, launcher.isUnix(), sdkInstallAndUpdateCmd);
         ProcStarter procStarter = launcher.launch().stderr(logger).readStdout().writeStdin().cmds(cmd);
 
-        final EnvVars env = new EnvVars();
+        final EnvVars env = new EnvVars(buildEnv);
         env.put(Constants.ENV_VAR_ANDROID_USE_SDK_WRAPPER, "y");
         if (sdk.hasKnownHome()) {
             env.put(Constants.ENV_VAR_ANDROID_SDK_HOME, sdk.getSdkHome());
@@ -249,11 +251,12 @@ public class SdkInstaller {
      * Installs the platform for an emulator config into the given SDK installation, if necessary.
      *
      * @param logger Logs things.
+     * @param buildEnv Environment of the build, which the SDK tools will run with.
      * @param launcher Used to launch tasks on the remote node.
      * @param sdk SDK installation to install components for.
      * @param emuConfig Specifies the platform to be installed.
      */
-    static void installDependencies(PrintStream logger, Launcher launcher,
+    static void installDependencies(PrintStream logger, EnvVars buildEnv, Launcher launcher,
             AndroidSdk sdk, EmulatorConfig emuConfig) throws IOException, InterruptedException {
         // Get AVD platform from emulator config
         String platform = getPlatformForEmulator(launcher, emuConfig);
@@ -261,13 +264,14 @@ public class SdkInstaller {
         // Install platform and any dependencies it may have
         final boolean skipSystemImageInstall = emuConfig.isNamedEmulator()
                 || !emuConfig.getOsVersion().requiresAbi();
-        installPlatform(logger, launcher, sdk, platform, emuConfig.getTargetAbi(), skipSystemImageInstall);
+        installPlatform(logger, buildEnv, launcher, sdk, platform, emuConfig.getTargetAbi(), skipSystemImageInstall);
     }
 
     /**
      * Installs the given platform and its dependencies into the given installation, if necessary.
      *
      * @param logger Logs things.
+     * @param buildEnv Environment of the build, which the SDK tools will run with.
      * @param launcher Used to launch tasks on the remote node.
      * @param sdk SDK installation to install components for.
      * @param platform Specifies the platform to be installed.
@@ -276,7 +280,7 @@ public class SdkInstaller {
      * @throws IOException
      * @throws InterruptedException
      */
-    public static void installPlatform(PrintStream logger, Launcher launcher, AndroidSdk sdk,
+    public static void installPlatform(PrintStream logger, EnvVars buildEnv, Launcher launcher, AndroidSdk sdk,
             String platform, String abi, final boolean skipSystemImageInstall) throws IOException, InterruptedException {
 
         final AndroidPlatform androidPlatform = AndroidPlatform.valueOf(platform);
@@ -286,7 +290,7 @@ public class SdkInstaller {
         }
 
         // Check whether this platform is already installed
-        if (isPlatformInstalled(logger, launcher, sdk, androidPlatform.getName(), abi, skipSystemImageInstall)) {
+        if (isPlatformInstalled(logger, buildEnv, launcher, sdk, androidPlatform.getName(), abi, skipSystemImageInstall)) {
             return;
         }
 
@@ -308,7 +312,7 @@ public class SdkInstaller {
         if (components.size() > 1) {
             for (Iterator<String> it = components.iterator(); it.hasNext(); ) {
                 String component = it.next();
-                if (isPlatformInstalled(logger, launcher, sdk, component, null, true)) {
+                if (isPlatformInstalled(logger, buildEnv, launcher, sdk, component, null, true)) {
                     it.remove();
                 }
             }
@@ -317,20 +321,20 @@ public class SdkInstaller {
         // Grab the lock and attempt installation
         Semaphore semaphore = acquireLock();
         try {
-            installComponent(logger, launcher, sdk, components);
+            installComponent(logger, buildEnv, launcher, sdk, components);
         } finally {
             semaphore.release();
         }
     }
 
     @SuppressFBWarnings("DM_DEFAULT_ENCODING")
-    private static boolean isPlatformInstalled(PrintStream logger, Launcher launcher,
+    private static boolean isPlatformInstalled(PrintStream logger, EnvVars buildEnv, Launcher launcher,
             AndroidSdk sdk, String platform, String abi,
             final boolean skipSystemInstall) throws IOException, InterruptedException {
         ByteArrayOutputStream targetList = new ByteArrayOutputStream();
         final SdkCliCommand sdkListTargets = SdkCliCommandFactory.getCommandsForSdk(sdk)
                 .getListExistingTargetsCommand();
-        Utils.runAndroidTool(launcher, targetList, logger, sdk, sdkListTargets, null);
+        Utils.runAndroidTool(launcher, buildEnv, targetList, logger, sdk, sdkListTargets, null);
         boolean platformInstalled = targetList.toString().contains('"'+ platform +'"');
         if (!platformInstalled) {
             return false;
@@ -341,7 +345,7 @@ public class SdkInstaller {
             final SdkToolsCommands sdkToolsCommand = SdkCliCommandFactory.getCommandsForSdk(sdk);
 
             final SdkCliCommand sdkListSystemImages = sdkToolsCommand.getListSystemImagesCommand();
-            Utils.runAndroidTool(launcher, systemImagesList, logger, sdk, sdkListSystemImages, null);
+            Utils.runAndroidTool(launcher, buildEnv, systemImagesList, logger, sdk, sdkListSystemImages, null);
             final boolean isAbiImageInstalled = sdkToolsCommand.isImageForPlatformAndABIInstalled(
                     systemImagesList.toString(), platform, abi);
             if (!isAbiImageInstalled) {

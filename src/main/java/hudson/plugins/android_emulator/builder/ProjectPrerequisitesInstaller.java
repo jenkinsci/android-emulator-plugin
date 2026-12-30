@@ -2,12 +2,14 @@ package hudson.plugins.android_emulator.builder;
 
 import static hudson.plugins.android_emulator.AndroidEmulator.log;
 import hudson.Extension;
+import hudson.EnvVars;
 import hudson.FilePath;
 import hudson.Functions;
 import hudson.Launcher;
 import hudson.model.BuildListener;
 import hudson.model.Descriptor;
 import hudson.model.AbstractBuild;
+import hudson.model.TaskListener;
 import hudson.plugins.android_emulator.BuildNodeUnavailableException;
 import hudson.plugins.android_emulator.Messages;
 import hudson.plugins.android_emulator.SdkInstaller;
@@ -60,8 +62,9 @@ public class ProjectPrerequisitesInstaller extends AbstractBuilder {
 
         // Install platform(s)
         log(logger, Messages.ENSURING_PLATFORMS_INSTALLED(platforms));
+        final EnvVars buildEnv = build.getEnvironment(TaskListener.NULL);
         for (String platform : platforms) {
-            SdkInstaller.installPlatform(logger, launcher, androidSdk, platform, null, true);
+            SdkInstaller.installPlatform(logger, buildEnv, launcher, androidSdk, platform, null, true);
         }
 
         // Done!
