@@ -40,10 +40,13 @@ jobs:
             fix
             bugfix
             regression
+            regression-fix
+            localization
             developer
             documentation
             chore
             internal
+            maintenance
             test
             tests
             dependencies
