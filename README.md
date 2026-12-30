@@ -74,6 +74,11 @@ configuration page.
 
 #### Installing SDK components manually
 
+To use your own SDK, first untick "Automatically install Android
+components when required" on the main Jenkins configuration page. It is
+ticked by default, and the plugin then installs and uses its own SDK
+unless the one it finds is Command-Line Tools 2.1.
+
 On the Jenkins agent, use Android Studio's **SDK Manager** or the
 [`sdkmanager`](https://developer.android.com/tools/sdkmanager) command
 from the Android SDK Command-Line Tools package. Run the commands as
@@ -96,16 +101,21 @@ available directly under `cmdline-tools/` on the agent.
 
 If the SDK lacks `tools/` and `tools/bin/`, create both directories.
 During discovery the plugin also reads `tools/source.properties` for
-`Pkg.Revision` and `Pkg.Path`. If that file is missing, copy the installed
-Command-Line Tools package's `source.properties` into `tools/`. Keep it
-in sync when upgrading the package.
+`Pkg.Revision` and `Pkg.Path`. If that file is missing, or comes from an
+old SDK Tools package, copy the installed Command-Line Tools package's
+`source.properties` into `tools/`. With SDK Tools metadata older than
+25.3, the plugin looks for the emulator in `tools/` instead of
+`emulator/`. Copy the file again when you upgrade the package.
 
 **Check the AVD home.** For a named device, verify that the agent can
 read `.android/avd/<name>.avd/config.ini` under the home directory the
 plugin uses. If the controller and agent have different home paths,
 set `ANDROID_SDK_HOME` in the build environment to the agent directory
 containing `.android/`. Otherwise the plugin defaults to the controller's
-`user.home`.
+`user.home`. If the agent process itself has `ANDROID_SDK_HOME` set, this
+check uses that value, so both must point to the same directory. The
+check ignores `ANDROID_AVD_HOME`, but the emulator uses it: leave it
+unset, or point it to the same `.android/avd/` directory.
 
 ## Configuration
 
