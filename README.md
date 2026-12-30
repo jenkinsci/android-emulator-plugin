@@ -101,11 +101,12 @@ available directly under `cmdline-tools/` on the agent.
 
 If the SDK lacks `tools/` and `tools/bin/`, create both directories.
 During discovery the plugin also reads `tools/source.properties` for
-`Pkg.Revision` and `Pkg.Path`. If that file is missing, or comes from an
-old SDK Tools package, copy the installed Command-Line Tools package's
-`source.properties` into `tools/`. With SDK Tools metadata older than
-25.3, the plugin looks for the emulator in `tools/` instead of
-`emulator/`. Copy the file again when you upgrade the package.
+`Pkg.Revision` and `Pkg.Path`. If that file is missing, copy the installed
+Command-Line Tools package's `source.properties` into `tools/`, and copy
+it again when you upgrade the package. Do the same if your SDK has the
+layout above but the file still comes from SDK Tools older than 25.3.
+Otherwise the plugin looks for the emulator in `tools/` instead of
+`emulator/`. If your SDK still uses that old layout, keep its file.
 
 **Check the AVD home.** For a named device, verify that the agent can
 read `.android/avd/<name>.avd/config.ini` under the home directory the
