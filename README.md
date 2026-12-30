@@ -20,8 +20,6 @@ Plugin](https://wiki.jenkins.io/display/JENKINS/Android+Lint+Plugin).
 See also: [Google Play Android Publisher
 Plugin](https://wiki.jenkins.io/display/JENKINS/Google+Play+Android+Publisher+Plugin).
 
-#### Table of Contents
-
 ## Features
 
 This plugin lets you automate a number of Android-related tasks during a
@@ -38,6 +36,8 @@ build:
         -   This allows a very fast startup time for subsequent builds
         -   This ensures subsequent builds will start from the same
             clean state
+        -   Only works with SDK Tools older than version 26; the plugin
+            turns snapshots off for newer SDKs
     -   Logs are automatically captured and saved
     -   Emulator will be shut down automatically when the build has
         finished
@@ -58,7 +58,7 @@ build:
 
 ### Jenkins
 
-Jenkins [version 2.479.1](https://jenkins.io/changelog/#v2.479.1) or newer is required.
+Jenkins [version 2.479.3](https://www.jenkins.io/changelog-stable/#v2.479.3) or newer is required.
 
 ### Android
 
@@ -107,8 +107,6 @@ Generally no global configuration is needed — the plugin will try hard
 to locate an installed Android SDK whenever it is needed. If one is not
 found, it will be installed automatically.
 
-See how the SDK is located...
-
 Via the main configuration page, you can optionally specify the location
 where each build node can locate a copy of the Android SDK.
 
@@ -146,7 +144,7 @@ Just untick the "Show emulator window" configuration option in your job
 configuration. This is the equivalent of using the emulator's
 "`-no-window`" command-line option.
 
-Using an artificial graphical environment...
+**Using an artificial graphical environment**
 
 It is also possible to run the Android emulator UI on a headless build
 agent by making use of an artificial X server, such as
@@ -191,7 +189,7 @@ Using an existing emulator for a job just requires that you enter the
 name of the AVD you want to be started. This AVD must exist on each
 build node the job will be executed on. Existing AVDs are found in your
 `$HOME/.android/avd` directory and can be listed using the
-"`android list avd`" command.  
+"`emulator -list-avds`" command.  
 As with all other properties, you can enter environment variables here
 using the format `$``VARIABLE_NAME`.
 
@@ -217,7 +215,7 @@ each Android app, or whether the device has a GPS by clicking the button
 "Add custom hardware property" and entering the values. See the inline
 help for more details on the values to enter.
 
-Using Google Maps and other SDK add-ons...
+**Using Google Maps and other SDK add-ons**
 
 As mentioned above, the "Android OS version" field will auto-complete to
 existing SDK versions such as "1.5" or "2.2".
@@ -227,7 +225,7 @@ example if you want to use an Android SDK add-on that you have
 installed, e.g. the Google APIs add-on or the Samsung GALAXY Tab add-on.
 
 In these cases, just enter the appropriate value given by the
-"`android list target`" command. For example:
+"`avdmanager list target`" command. For example:
 
 -   The Google APIs add-on, based on an Android 1.6 emulator:
     `Google Inc.:Google APIs:4`
@@ -279,6 +277,69 @@ sense](http://developer.android.com/guide/practices/screens_support.html#range):
 
 Note that each variable refers to one of the matrix axes, *not* an
 Android Emulator plugin property.
+
+### Pipeline
+
+First, add an Android SDK under *Manage Jenkins » Tools*, in the "Android
+Build Tool" section. The steps refer to it by name, in `emulatorTool`.
+
+This example creates an emulator, starts it, and runs `adb` against it:
+
+```groovy
+pipeline {
+    agent any
+    stages {
+        stage('Test') {
+            steps {
+                androidEmulator(
+                    emulatorTool: 'android-sdk',
+                    osVersion: 'android-34',
+                    targetABI: 'x86_64',
+                    screenDensity: '420',
+                    screenResolution: '1080x1920',
+                    avdName: 'test-device',
+                    adbTimeout: 120,
+                    homeLocationStrategy: workspace()
+                ) {
+                    adb(
+                        emulatorTool: 'android-sdk',
+                        homeLocationStrategy: workspace(),
+                        arguments: 'wait-for-device'
+                    )
+                }
+            }
+        }
+    }
+}
+```
+
+The `adb`, `avdmanager`, `emulator` and `sdkmanager` steps each run the
+SDK tool of the same name, and take the same three parameters as `adb`
+above. `homeLocationStrategy` sets where the `.android` directory goes:
+
+-   `workspace()`: in the job's workspace
+-   `home()`: in the default location
+
+Before you use these steps, note that:
+
+-   The `adb` step fails if `homeLocationStrategy` is missing. Set it on
+    all four steps.
+-   `homeLocationStrategy: executor()` doesn't work in a Pipeline: the step
+    fails with a `NullPointerException`.
+-   Without `adbTimeout` (in seconds), `androidEmulator` has no time limit
+    when it waits for the emulator to start.
+-   `wait-for-device` returns when `adb` can reach the emulator, which can
+    be before Android has finished booting.
+-   Ports are fixed, so run only one `androidEmulator` at a time on each
+    machine.
+-   The emulator always runs without a window. It is not stopped at the end
+    of the `androidEmulator` block, but when the build leaves the agent.
+-   `screenDensity` and `screenResolution` are required, but are not applied
+    to the emulator yet. The same goes for `sdCardSize`, `deviceDefinition`
+    and `hardwareProperties`, which are optional.
+-   The variables listed under [Environment](#environment), such as
+    `ANDROID_SERIAL`, are only set in Freestyle jobs. In a Pipeline, use
+    `ANDROID_SDK_ROOT` to find the SDK.
 
 ## Build execution
 
@@ -417,6 +478,9 @@ automatically find any Android app, library or test projects in a
 build's workspace and will create the build files for them, using the
 appropriate "`android update project`" command.
 
+This only works with SDK Tools older than version 25.3. Newer SDKs no
+longer have the `android` command, so the build step does nothing.
+
 #### Installing and uninstalling APKs
 
 Since version 1.9, the plugin can automatically install an APK on the
@@ -485,13 +549,6 @@ This will be archived automatically as a build artifact, with the name
 `logcat.txt`.
 
 ## Known issues
-
-View known issues...
-
-### Pipeline not yet supported
-
-This plugin is currently still only compatible with Freestyle jobs
-— Pipeline support is planned!
 
 ### Emulator v2
 
@@ -566,7 +623,7 @@ allows the new emulator engine to be used.
 Sometimes the `emulator` process does not shut down fully at the end of
 a build (requiring a `kill -9` on Linux); the plugin sends a [console
 command to terminate the
-emulator](https://developer.android.com/guide/developing/devices/emulator.html#terminating)
+emulator](https://developer.android.com/studio/run/emulator-console)
 and the UI window closes, but the actual `emulator` process does not
 die.
 
@@ -582,9 +639,6 @@ die.
 
 ## Potential upcoming features
 
--   Support for the [Pipeline
-    Plugin](https://wiki.jenkins.io/display/JENKINS/Pipeline+Plugin) is
-    planned
 -   Within the 'android-emulator' component of Jenkins' issue tracker
     you can:
     -   [Add a new feature
@@ -594,4 +648,5 @@ die.
 
 ## Changelog
 
-Please have a look at [CHANGELOG.md](CHANGELOG.md).
+See [GitHub Releases](https://github.com/jenkinsci/android-emulator-plugin/releases).
+Changes up to November 2024 are also listed in [CHANGELOG.md](CHANGELOG.md).
