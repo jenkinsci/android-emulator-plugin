@@ -26,6 +26,11 @@ class UtilsTest {
     private static final String ENV_VAR_VALUE_QEMU_AUDIO_DRIVER_NONE = "none";
 
     @Test
+    void sdkDiscoveryWithoutPathHasNoPathCandidates() {
+        assertTrue(Utils.getPossibleSdkRootDirectoriesFromPath(new EnvVars()).isEmpty());
+    }
+
+    @Test
     void testRelativeSubdirectory() {
         assertRelative("/foo/bar", "/foo/bar/baz", "baz/");
     }
