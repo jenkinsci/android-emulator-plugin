@@ -72,32 +72,40 @@ You can, however, disable automated installation via the "Automatically
 install Android components when required" option on the main Jenkins
 configuration page.
 
-View manual SDK installation requirements...
+#### Installing SDK components manually
 
-If you install the Android SDK yourself, you must install at least two
-further components, via the [Android SDK and AVD
-Manager](https://developer.android.com/sdk/installing.html#components):
+On the Jenkins agent, use Android Studio's **SDK Manager** or the
+[`sdkmanager`](https://developer.android.com/tools/sdkmanager) command
+from the Android SDK Command-Line Tools package. Run the commands as
+the account that runs the agent so it can access the same virtual devices.
 
--   SDK Tools
--   SDK Platform-tools
+- Install **Android SDK Platform-Tools** (for `adb`) and **Android Emulator**.
+- Install the platform and system image for the API level and ABI your
+  job uses. Run `sdkmanager --list` to find the exact package names.
+- For an existing Android Virtual Device (AVD), run `emulator -list-avds`
+  and check that the configured name appears. To create an AVD manually,
+  use Android Studio's Device Manager or
+  [`avdmanager`](https://developer.android.com/tools/avdmanager).
 
-If you only wish to run pre-existing emulator instances (aka Android
-Virtual Devices, or AVDs), there are no further requirements — only
-these two components are required.
+**Check the SDK layout.** For a non-legacy SDK, the plugin checks for
+`emulator/`, `platform-tools/`, `tools/` and `tools/bin/` under the SDK
+root. It looks for `sdkmanager` and `avdmanager` in `cmdline-tools/bin/`.
+If Android Studio installed them under `cmdline-tools/latest/bin/`,
+that path alone won't work. Make the package's `bin/` and `lib/`
+available directly under `cmdline-tools/` on the agent.
 
-If you want the plugin to automatically generate new emulator instances,
-but disable auto-installation, you must install one or more Android
-platform versions into the SDK.  
-By default, the SDK only comes with the bare minimum; in this case you
-will need to separately download each individual platform version you
-wish to build or test against.
+If the SDK lacks `tools/` and `tools/bin/`, create both directories.
+During discovery the plugin also reads `tools/source.properties` for
+`Pkg.Revision` and `Pkg.Path`. If that file is missing, copy the installed
+Command-Line Tools package's `source.properties` into `tools/`. Keep it
+in sync when upgrading the package.
 
-Again, this is done via the [Android SDK and AVD
-Manager](https://developer.android.com/sdk/adding-components.html) tool,
-accessible via the command line "`android`", or via the "Window" menu in
-Eclipse, if you use the Eclipse ADT plugin. From the SDK Manager, you
-can easily install the desired "[SDK
-Packages](https://developer.android.com/sdk/installing.html#components)".
+**Check the AVD home.** For a named device, verify that the agent can
+read `.android/avd/<name>.avd/config.ini` under the home directory the
+plugin uses. If the controller and agent have different home paths,
+set `ANDROID_SDK_HOME` in the build environment to the agent directory
+containing `.android/`. Otherwise the plugin defaults to the controller's
+`user.home`.
 
 ## Configuration
 
