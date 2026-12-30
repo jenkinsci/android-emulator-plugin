@@ -75,6 +75,16 @@ public class SdkInstaller {
         }
     }
 
+    /**
+     * @deprecated Use {@link #install(EnvVars, Launcher, BuildListener, String)}, so that the SDK
+     *             tools run with the environment of the build. Kept for the open-stf plugin.
+     */
+    @Deprecated
+    public static AndroidSdk install(Launcher launcher, BuildListener listener, String androidSdkHome)
+            throws SdkInstallationException, IOException, InterruptedException {
+        return install(new EnvVars(), launcher, listener, androidSdkHome);
+    }
+
     private static AndroidSdk doInstall(EnvVars buildEnv, Launcher launcher, BuildListener listener, String androidSdkHome)
             throws SdkInstallationException, IOException, InterruptedException {
         // We should install the SDK on the current build machine
@@ -325,6 +335,16 @@ public class SdkInstaller {
         } finally {
             semaphore.release();
         }
+    }
+
+    /**
+     * @deprecated Use {@link #installPlatform(PrintStream, EnvVars, Launcher, AndroidSdk, String, String, boolean)},
+     *             so that the SDK tools run with the environment of the build.
+     */
+    @Deprecated
+    public static void installPlatform(PrintStream logger, Launcher launcher, AndroidSdk sdk,
+            String platform, String abi, final boolean skipSystemImageInstall) throws IOException, InterruptedException {
+        installPlatform(logger, new EnvVars(), launcher, sdk, platform, abi, skipSystemImageInstall);
     }
 
     @SuppressFBWarnings("DM_DEFAULT_ENCODING")
