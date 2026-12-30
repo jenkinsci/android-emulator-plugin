@@ -416,8 +416,7 @@ public class Utils {
             return env;
         }
 
-        if (commandLineOptions.matches(".*(\\s|^)-no-?audio.*")
-                || commandLineOptions.matches(".*(\\s|^)-audio none(\\s|$).*")) {
+        if (Pattern.compile("(?:^|\\s)(?:-no-?audio|-audio\\s+none)(?=\\s|$)").matcher(commandLineOptions).find()) {
             env.put(Constants.ENV_VAR_QEMU_AUDIO_DRV, Constants.ENV_VALUE_QEMU_AUDIO_DRV_NONE);
         }
         return env;

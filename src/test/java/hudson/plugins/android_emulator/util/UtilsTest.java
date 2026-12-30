@@ -342,6 +342,10 @@ class UtilsTest {
         assertEnvironmentDisablesAudioDriver(Utils.getEnvironmentVarsFromEmulatorArgs("-noaudio --xx"));
         assertEnvironmentDisablesAudioDriver(Utils.getEnvironmentVarsFromEmulatorArgs("something -noaudio"));
         assertEnvironmentDisablesAudioDriver(Utils.getEnvironmentVarsFromEmulatorArgs("-audio none"));
+        assertEnvironmentDisablesAudioDriver(Utils.getEnvironmentVarsFromEmulatorArgs("-audio   none -verbose"));
+        assertEnvironmentDisablesAudioDriver(Utils.getEnvironmentVarsFromEmulatorArgs("-verbose\n-no-audio"));
+        assertEnvironmentNoAudioDriverSetting(Utils.getEnvironmentVarsFromEmulatorArgs("-no-audio-extra"));
+        assertEnvironmentNoAudioDriverSetting(Utils.getEnvironmentVarsFromEmulatorArgs("-noaudioX"));
 
         assertEnvironmentNoAudioDriverSetting(Utils.getEnvironmentVarsFromEmulatorArgs("--no-audio --xx"));
         assertEnvironmentNoAudioDriverSetting(Utils.getEnvironmentVarsFromEmulatorArgs("--test --noaudio"));
