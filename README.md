@@ -301,11 +301,13 @@ pipeline {
                     adbTimeout: 120,
                     homeLocationStrategy: workspace()
                 ) {
-                    adb(
-                        emulatorTool: 'android-sdk',
-                        homeLocationStrategy: workspace(),
-                        arguments: 'wait-for-device'
-                    )
+                    timeout(time: 5, unit: 'MINUTES') {
+                        adb(
+                            emulatorTool: 'android-sdk',
+                            homeLocationStrategy: workspace(),
+                            arguments: '-s emulator-5554 wait-for-device'
+                        )
+                    }
                 }
             }
         }
@@ -322,16 +324,21 @@ above. `homeLocationStrategy` sets where the `.android` directory goes:
 
 Before you use these steps, note that:
 
+-   `androidEmulator` deletes any existing AVD that has the same `avdName`
+    in the same `.android` directory, with its data. Use a name that no
+    other AVD has.
 -   The `adb` step fails if `homeLocationStrategy` is missing. Set it on
     all four steps.
 -   `homeLocationStrategy: executor()` doesn't work in a Pipeline: the step
     fails with a `NullPointerException`.
 -   Without `adbTimeout` (in seconds), `androidEmulator` has no time limit
-    when it waits for the emulator to start.
+    when it waits for the emulator to start. `adbTimeout` doesn't cover the
+    steps inside the block, so the example puts `adb` in a `timeout`.
 -   `wait-for-device` returns when `adb` can reach the emulator, which can
     be before Android has finished booting.
 -   Ports are fixed, so run only one `androidEmulator` at a time on each
-    machine.
+    machine. The emulator is always `emulator-5554`. Pass it to `adb` with
+    `-s`, in case another device is connected.
 -   The emulator always runs without a window. It is not stopped at the end
     of the `androidEmulator` block, but when the build leaves the agent.
 -   `screenDensity` and `screenResolution` are required, but are not applied
