@@ -134,7 +134,7 @@ public class AndroidEmulatorBuild extends SimpleBuildWrapper {
         sdk.buildEnvVars(contextEnv);
 
         // configure home location
-        FilePath homeLocation = homeLocationStrategy.locate(workspace);
+        FilePath homeLocation = homeLocationStrategy.locate(workspace, initialEnvironment);
         HomeLocator.buildEnvVars(homeLocation, contextEnv);
 
         // replace variable in user input

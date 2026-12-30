@@ -26,6 +26,7 @@ package jenkins.plugin.android.emulator.sdk.home;
 import org.jenkinsci.Symbol;
 import org.kohsuke.stapler.DataBoundConstructor;
 
+import hudson.EnvVars;
 import hudson.Extension;
 
 import edu.umd.cs.findbugs.annotations.NonNull;
@@ -50,6 +51,11 @@ public class PerExecutorHomeLocator extends HomeLocator {
 
     @Override
     public FilePath locate(@NonNull FilePath workspace) {
+        return locate(workspace, new EnvVars());
+    }
+
+    @Override
+    public FilePath locate(@NonNull FilePath workspace, @NonNull EnvVars env) {
         final Computer computer = workspace.toComputer();
         if (computer == null) {
             throw new IllegalStateException(Messages.nodeNotAvailable());
@@ -59,11 +65,14 @@ public class PerExecutorHomeLocator extends HomeLocator {
             throw new IllegalStateException(Messages.nodeNotAvailable());
         }
         final FilePath rootPath = node.getRootPath();
+        // Pipeline steps don't run on the thread of the executor, but the node
+        // step puts its number in the environment.
         final Executor executor = Executor.currentExecutor();
-        if (rootPath == null || executor == null) {
-            return null;
+        final String executorNumber = executor != null ? String.valueOf(executor.getNumber()) : env.get("EXECUTOR_NUMBER");
+        if (rootPath == null || executorNumber == null) {
+            throw new IllegalStateException(Messages.nodeNotAvailable());
         }
-        return rootPath.child("android_" + executor.getNumber());
+        return rootPath.child("android_" + executorNumber);
     }
 
     @Extension

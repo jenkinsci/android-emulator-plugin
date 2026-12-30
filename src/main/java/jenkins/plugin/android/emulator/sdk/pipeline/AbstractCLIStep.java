@@ -7,7 +7,9 @@ import org.kohsuke.stapler.DataBoundSetter;
 
 import hudson.Util;
 
+import edu.umd.cs.findbugs.annotations.CheckForNull;
 import edu.umd.cs.findbugs.annotations.NonNull;
+import jenkins.plugin.android.emulator.sdk.home.DefaultHomeLocator;
 import jenkins.plugin.android.emulator.sdk.home.HomeLocator;
 
 public abstract class AbstractCLIStep extends Step implements Serializable {
@@ -19,9 +21,9 @@ public abstract class AbstractCLIStep extends Step implements Serializable {
     protected final String arguments;
     protected boolean quiet = false;
 
-    public AbstractCLIStep(@NonNull String emulatorTool, @NonNull HomeLocator homeLocationStrategy, @NonNull String arguments) {
+    public AbstractCLIStep(@NonNull String emulatorTool, @CheckForNull HomeLocator homeLocationStrategy, @NonNull String arguments) {
         this.emulatorTool = Util.fixEmptyAndTrim(emulatorTool);
-        this.homeLocationStrategy = homeLocationStrategy;
+        this.homeLocationStrategy = homeLocationStrategy == null ? new DefaultHomeLocator() : homeLocationStrategy;
         this.arguments = Util.fixEmptyAndTrim(arguments);
     }
 
