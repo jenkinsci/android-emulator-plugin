@@ -363,9 +363,9 @@ public class Utils {
      * @param envVar the environment variables currently set for the node
      * @return A list of possible root directories of an Android SDK
      */
-    private static List<String> getPossibleSdkRootDirectoriesFromPath(final EnvVars envVars) {
+    static List<String> getPossibleSdkRootDirectoriesFromPath(final EnvVars envVars) {
         // Get list of directories from the PATH environment variable
-        List<String> paths = Arrays.asList(envVars.get(Constants.ENV_VAR_SYSTEM_PATH).split(File.pathSeparator));
+        List<String> paths = Arrays.asList(envVars.getOrDefault(Constants.ENV_VAR_SYSTEM_PATH, "").split(File.pathSeparator));
         final List<String> possibleSdkRootsFromPath = new ArrayList<String>();
 
         // Examine each directory to see whether it contains the expected Android tools
@@ -416,8 +416,7 @@ public class Utils {
             return env;
         }
 
-        if (commandLineOptions.matches(".*(\\s|^)-no-?audio.*")
-                || commandLineOptions.matches(".*(\\s|^)-audio none(\\s|$).*")) {
+        if (Pattern.compile("(?:^|\\s)(?:-no-?audio|-audio\\s+none)(?=\\s|$)").matcher(commandLineOptions).find()) {
             env.put(Constants.ENV_VAR_QEMU_AUDIO_DRV, Constants.ENV_VALUE_QEMU_AUDIO_DRV_NONE);
         }
         return env;
