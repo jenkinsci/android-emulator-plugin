@@ -674,6 +674,8 @@ class EmulatorConfig implements Serializable {
             // As a Launcher does, prepend entries such as "PATH+TOOL" to the actual variable
             final EnvVars env = new EnvVars(processEnv);
             env.overrideExpandingAll(overrides);
+            // An empty value in the build's environment unsets the variable
+            processEnv.keySet().retainAll(env.keySet());
             processEnv.putAll(env);
         }
 

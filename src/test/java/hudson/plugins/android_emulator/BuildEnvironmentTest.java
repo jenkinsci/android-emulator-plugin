@@ -1,6 +1,7 @@
 package hudson.plugins.android_emulator;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assumptions.assumeThat;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import hudson.EnvVars;
@@ -102,6 +103,21 @@ class BuildEnvironmentTest {
 
         assertThat(temp.resolve("elsewhere")).doesNotExist();
         assertThat(build.getWorkspace().child(".android/avd").list("*.avd/config.ini")).hasSize(1);
+    }
+
+    @Test
+    void emulatorSetupUnsetsVariablesTheBuildLeavesEmpty() throws Exception {
+        assumeThat(System.getenv("HOME")).isNotEmpty();
+        createCurrentSdk();
+        Path home = temp.resolve("home.log");
+        Path avdManager = sdk.resolve("cmdline-tools/bin/avdmanager");
+        String createsAvd = Files.readString(avdManager);
+        script(avdManager, "[ \"$1\" != create ] || echo \"${HOME-unset}\" >> '" + home + "'", createsAvd);
+        j.jenkins.getGlobalNodeProperties().add(new EnvironmentVariablesNodeProperty(new Entry("HOME", "")));
+
+        runEmulatorJob();
+
+        assertThat(Files.readAllLines(home)).isNotEmpty().containsOnly("unset");
     }
 
     @Test
