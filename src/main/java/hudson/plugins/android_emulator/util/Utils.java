@@ -363,9 +363,9 @@ public class Utils {
      * @param envVar the environment variables currently set for the node
      * @return A list of possible root directories of an Android SDK
      */
-    private static List<String> getPossibleSdkRootDirectoriesFromPath(final EnvVars envVars) {
+    static List<String> getPossibleSdkRootDirectoriesFromPath(final EnvVars envVars) {
         // Get list of directories from the PATH environment variable
-        List<String> paths = Arrays.asList(envVars.get(Constants.ENV_VAR_SYSTEM_PATH).split(File.pathSeparator));
+        List<String> paths = Arrays.asList(envVars.getOrDefault(Constants.ENV_VAR_SYSTEM_PATH, "").split(File.pathSeparator));
         final List<String> possibleSdkRootsFromPath = new ArrayList<String>();
 
         // Examine each directory to see whether it contains the expected Android tools
