@@ -87,9 +87,20 @@ the account that runs the agent so it can access the same virtual devices.
   use Android Studio's Device Manager or
   [`avdmanager`](https://developer.android.com/tools/avdmanager).
 
-These steps cover Android's package and device management tools. The
-plugin also checks for the legacy `tools` directory during SDK discovery.
-Keep that directory when updating an existing installation.
+**Check the SDK layout.** For a non-legacy SDK, the plugin checks for
+`emulator/`, `platform-tools/`, `tools/` and `tools/bin/` under the SDK
+root. It looks for `sdkmanager` and `avdmanager` in `cmdline-tools/bin/`.
+If Android Studio installed them under `cmdline-tools/latest/bin/`,
+that path alone won't work. Make the package's `bin/` and `lib/`
+available directly under `cmdline-tools/` on the agent.
+
+**Check the AVD home.** For a named device, verify that the agent can
+read `.android/avd/<name>.avd/config.ini` under the home directory the
+plugin uses. If the controller and agent have different home paths,
+set `ANDROID_SDK_HOME` in the build environment to the agent directory
+containing `.android/`. Otherwise the plugin defaults to the controller's
+`user.home`. If the job stores Android files in the workspace, the
+workspace takes precedence over `ANDROID_SDK_HOME`.
 
 ## Configuration
 
