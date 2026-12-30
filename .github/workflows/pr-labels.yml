@@ -1,0 +1,54 @@
+---
+name: PR labels
+
+# The labels of merged pull requests decide where a change goes in the release
+# notes, and whether cd.yaml publishes a release at all.
+#
+# Use `pull_request`, not `pull_request_target`: the job only reads labels, so
+# it needs no write token, secret or checkout, even for forks.
+
+on:
+  pull_request:
+    types: [opened, reopened, synchronize, labeled, unlabeled]
+
+permissions:
+  issues: read
+  pull-requests: read
+
+jobs:
+  changelog-label:
+    name: Changelog label
+    runs-on: ubuntu-latest
+    steps:
+      - uses: mheap/github-action-required-labels@23e10fde7e062233401931a0eece796cd9bf3177  # v5.6.0
+        with:
+          mode: minimum
+          count: 1
+          # Labels that jenkinsci/.github release-drafter.yml puts in a category,
+          # plus skip-changelog to leave a pull request out of the release notes.
+          labels: |
+            breaking
+            removed
+            major-enhancement
+            major-rfe
+            major-bug
+            deprecated
+            enhancement
+            feature
+            rfe
+            bug
+            fix
+            bugfix
+            regression
+            regression-fix
+            localization
+            developer
+            documentation
+            chore
+            internal
+            maintenance
+            test
+            tests
+            dependencies
+            skip-changelog
+          message: "A maintainer must add a changelog label before merging. Requires {{ errorString }} {{ count }} of: {{ provided }}. Found: {{ applied }}."
