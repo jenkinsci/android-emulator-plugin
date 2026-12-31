@@ -107,6 +107,20 @@ class EmulatorShutdownTest {
     }
 
     @Test
+    void failingCleanupDoesNotHideAbort() throws Exception {
+        script("emulator/emulator", "trap '' TERM", "echo $$ >> '" + pids + "'", LOOP);
+
+        FreeStyleBuild build = createEmulatorJob(j.jenkins).scheduleBuild2(0).waitForStart();
+        j.waitForMessage("Stopping Android emulator", build);
+        Files.delete(sdk.resolve("platform-tools/adb")); // Makes 'adb kill-server' fail
+        build.getExecutor().interrupt();
+        j.waitForCompletion(build);
+
+        j.assertBuildStatus(Result.ABORTED, build);
+        assertNoProcessLeft(1);
+    }
+
+    @Test
     void killTaskWaitsUntilProcessesAreGone() throws Exception {
         ProcessBuilder builder = new ProcessBuilder("sh", "-c", "trap '' TERM; echo ready; " + LOOP);
         builder.environment().put(KillEmulatorTask.COOKIE, "test-cookie");

@@ -663,15 +663,24 @@ public class AndroidEmulator extends BuildWrapper implements Serializable {
 
         // Whatever goes wrong with the log, stop adb and give the ports back
         try {
-            finishLogcat(emu, logcatProcess, logcatFile, logcatStream, artifactManager, launcher, listener);
-        } catch (InterruptedException e) {
-            interruption = e;
-        } finally {
             try {
-                final SdkCliCommand killCmd = SdkCliCommandFactory.getCommandsForSdk(androidSdk).getAdbKillServerCommand();
-                emu.getProcStarter(emu.getToolCommand(killCmd)).join();
+                finishLogcat(emu, logcatProcess, logcatFile, logcatStream, artifactManager, launcher, listener);
             } finally {
-                emu.cleanUp();
+                try {
+                    final SdkCliCommand killCmd = SdkCliCommandFactory.getCommandsForSdk(androidSdk).getAdbKillServerCommand();
+                    emu.getProcStarter(emu.getToolCommand(killCmd)).join();
+                } finally {
+                    emu.cleanUp();
+                }
+            }
+        } catch (IOException | InterruptedException | RuntimeException e) {
+            // A problem here must not hide that the build was aborted
+            if (interruption != null) {
+                interruption.addSuppressed(e);
+            } else if (e instanceof InterruptedException) {
+                interruption = (InterruptedException) e;
+            } else {
+                throw e;
             }
         }
 
