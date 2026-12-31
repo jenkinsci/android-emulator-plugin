@@ -349,6 +349,24 @@ class BuildEnvironmentTest {
                 .filteredOn(call -> call.startsWith("list target")).noneMatch(call -> call.contains("proxy"));
     }
 
+    @Test
+    void emulatorStartsWithoutResolution() throws Exception {
+        createCurrentSdk();
+        Path arguments = temp.resolve("arguments");
+        script(sdk.resolve("emulator/emulator"), "echo \"$*\" >> '" + arguments + "'");
+        FreeStyleProject project = createJob();
+        AndroidEmulator emulator = new AndroidEmulator(null, "5.0", "160", "", null, null,
+                null, false, false, false, false, 0, 0, null, "x86", "pixel", null, null);
+        emulator.setAdbTimeout(1);
+        project.getBuildWrappersList().add(emulator);
+
+        FreeStyleBuild build = project.scheduleBuild2(0).get(60, TimeUnit.SECONDS);
+
+        j.assertLogContains("Starting Android emulator", build);
+        assertThat(Files.readAllLines(arguments)).anyMatch(line -> line.contains("-avd hudson_en-US_160_default_"))
+                .noneMatch(line -> line.contains("-skin"));
+    }
+
     private FreeStyleProject createJob() throws IOException {
         FreeStyleProject project = j.createFreeStyleProject();
         project.setJDK(j.jenkins.getJDK("job-jdk"));

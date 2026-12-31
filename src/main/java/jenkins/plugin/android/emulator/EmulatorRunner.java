@@ -152,7 +152,7 @@ public class EmulatorRunner {
 
         // start ADB service
         ADBCLIBuilder.with(adb) //
-                .maxEmulators(1) // FIXME set equals to the number of node executors
+                .maxEmulators((config.getConsolePort() - 5552) / 2) // adb looks for emulators up to this one
                 .port(config.getADBServerPort()) //
                 .start() //
                 .withEnv(env) //
@@ -167,11 +167,11 @@ public class EmulatorRunner {
                 .dataDir(avdHome) //
                 .locale(config.getLocale()) //
                 .reportConsoleTimeout(config.getADBConnectionTimeout() / 1000) // in seconds
-                .reportConsolePort(config.getReportPort()) // FIXME
+                .reportConsolePort(config.getReportPort()) //
                 .proxy(proxy) //
                 .quickBoot(SNAPSHOT.NOT_PERSIST)
                 .options(config.getCommandLineOptions()) //
-                .build(5554) // FIXME calculate the free using the executor number, in case of multiple emulator for this executor than store into a map <Node, port> pay attention on Node that could not be saved into an aware map.
+                .build(config.getConsolePort()) //
                 .withEnv(env) //
                 .executeAsync(listener);
 

@@ -232,9 +232,7 @@ public class Utils {
      * @return Whether the SDK root directory contains all necessary files
      */
     private static boolean validateSDKCheckIfAllNecessaryFilesExists(final File sdkRoot, final boolean allowLegacy) {
-        final boolean sdkDirNewLayoutExists =
-                areAllFilesExistantInDir(sdkRoot, Tool.getRequiredToolsRelativePaths(true))
-                        || areAllFilesExistantInDir(sdkRoot, Tool.getRequiredToolsRelativePaths(false));
+        final boolean sdkDirNewLayoutExists = hasAllCurrentTools(sdkRoot);
         final boolean sdkDirOldLayoutExists = !sdkDirNewLayoutExists && allowLegacy
                 && (areAllFilesExistantInDir(sdkRoot, Tool.getRequiredToolsLegacyRelativePaths(true))
                         || areAllFilesExistantInDir(sdkRoot, Tool.getRequiredToolsLegacyRelativePaths(false)));
@@ -242,6 +240,18 @@ public class Utils {
                 || areAllFilesExistantInDir(sdkRoot, Tool.getRequiredCmdLineToolsPaths(false));
 
         return (sdkDirNewLayoutExists || sdkDirOldLayoutExists || cmdLineToolsLayoutExists);
+    }
+
+    /** Whether the directory has the emulator, adb, sdkmanager and avdmanager, in one of the current layouts. */
+    private static boolean hasAllCurrentTools(final File sdkRoot) {
+        for (String binDir : new String[] {ToolLocator.CMD_TOOLS_LATEST_BIN_DIR, ToolLocator.CMD_TOOLS_BIN_DIR,
+                ToolLocator.TOOLS_BIN_DIR}) {
+            if (areAllFilesExistantInDir(sdkRoot, Tool.getRequiredToolsRelativePaths(binDir, true))
+                    || areAllFilesExistantInDir(sdkRoot, Tool.getRequiredToolsRelativePaths(binDir, false))) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**
@@ -272,7 +282,8 @@ public class Utils {
 
         // Ensure that this at least looks like an SDK directory
         if (
-                !areAllSubdirectoriesExistant(sdkRoot, ToolLocator.SDK_DIRECTORIES)
+                !hasAllCurrentTools(sdkRoot)
+                && !areAllSubdirectoriesExistant(sdkRoot, ToolLocator.SDK_DIRECTORIES)
                 && !(allowLegacy && areAllSubdirectoriesExistant(sdkRoot, ToolLocator.SDK_DIRECTORIES_LEGACY))
                 ) {
             return ValidationResult.error(Messages.INVALID_SDK_DIRECTORY());

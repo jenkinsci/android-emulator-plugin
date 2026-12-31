@@ -29,10 +29,6 @@ public enum Tool {
         AVDMANAGER, SDKMANAGER
     };
 
-    private static Tool[] REQUIRED = new Tool[] {
-        ADB, EMULATOR, AVDMANAGER, SDKMANAGER
-    };
-
     private static Tool[] REQUIRED_LEGACY = new Tool[] {
         ADB, ANDROID_LEGACY, EMULATOR
     };
@@ -63,6 +59,9 @@ public enum Tool {
     }
 
     public String getPathInSdk(final AndroidSdk androidSdk, final boolean isUnix) {
+        if (this == AVDMANAGER || this == SDKMANAGER) {
+            return androidSdk.getSdkToolsBinDir() + "/" + getExecutable(isUnix);
+        }
         return getPathInSdk(androidSdk.useLegacySdkStructure(), isUnix);
     }
 
@@ -86,13 +85,18 @@ public enum Tool {
     /**
      * Retrieve a list of relative paths to the SDK root directory
      * for all necessary tools needed for a SDK installations using
-     * the new structure (tools/bin, emulator dir).
+     * the new structure (with an emulator dir).
      *
+     * @param sdkToolsBinDir the directory in the SDK that has {@code sdkmanager} and {@code avdmanager}
      * @param isUnix if false the windows suffix is appended
      * @return a list of relative paths (including the executable name) expected to exist
      */
-    public static String[] getRequiredToolsRelativePaths(final boolean isUnix) {
-        return getRequiredToolsRelativePaths(Tool.REQUIRED, false, isUnix);
+    public static String[] getRequiredToolsRelativePaths(final String sdkToolsBinDir, final boolean isUnix) {
+        return new String[] {
+                ADB.getPathInSdk(false, isUnix), EMULATOR.getPathInSdk(false, isUnix),
+                sdkToolsBinDir + "/" + AVDMANAGER.getExecutable(isUnix),
+                sdkToolsBinDir + "/" + SDKMANAGER.getExecutable(isUnix)
+        };
     }
 
     public static String[] getRequiredCmdLineToolsPaths(final boolean isUnix) {

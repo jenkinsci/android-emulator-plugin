@@ -76,7 +76,7 @@ class EmulatorConfig implements Serializable {
             boolean useSnapshots, String commandLineOptions, String targetAbi, String deviceDefinition,
             String androidSdkHome, String executable, String avdNameSuffix)
                 throws IllegalArgumentException {
-        if (osVersion == null || screenDensity == null || screenResolution == null) {
+        if (osVersion == null || screenDensity == null) {
             throw new IllegalArgumentException("Valid OS version and screen properties must be supplied.");
         }
 
@@ -86,7 +86,10 @@ class EmulatorConfig implements Serializable {
             osVersion = osVersion.substring(1, targetLength - 1);
         }
         screenDensity = screenDensity.toLowerCase();
-        if (screenResolution.matches("(?i)"+ Constants.REGEX_SCREEN_RESOLUTION_ALIAS)) {
+        screenResolution = Util.fixEmptyAndTrim(screenResolution);
+        if (screenResolution == null) {
+            // The device definition decides, or else avdmanager
+        } else if (screenResolution.matches("(?i)"+ Constants.REGEX_SCREEN_RESOLUTION_ALIAS)) {
             screenResolution = screenResolution.toUpperCase();
         } else if (screenResolution.matches("(?i)"+ Constants.REGEX_SCREEN_RESOLUTION)) {
             screenResolution = screenResolution.toLowerCase();
@@ -107,7 +110,7 @@ class EmulatorConfig implements Serializable {
                     "Screen density not recognised: " + screenDensity);
         }
         this.screenResolution = ScreenResolution.valueOf(screenResolution);
-        if (this.screenResolution == null) {
+        if (screenResolution != null && this.screenResolution == null) {
             throw new IllegalArgumentException(
                     "Screen resolution not recognised: " + screenResolution);
         }
@@ -165,7 +168,7 @@ class EmulatorConfig implements Serializable {
     private String getGeneratedAvdName() {
         String locale = getDeviceLocale().replace('_', '-');
         String density = screenDensity.toString();
-        String resolution = screenResolution.toString();
+        String resolution = screenResolution == null ? "default" : screenResolution.toString();
         String platform = osVersion.getTargetName().replaceAll("[^a-zA-Z0-9._-]", "_");
         String abi = "";
         if (targetAbi != null && osVersion.requiresAbi()) {
@@ -197,6 +200,7 @@ class EmulatorConfig implements Serializable {
         return screenDensity;
     }
 
+    /** @return The screen resolution, or {@code null} to use the default of the device. */
     public ScreenResolution getScreenResolution() {
         return screenResolution;
     }
@@ -542,7 +546,7 @@ class EmulatorConfig implements Serializable {
 
             final SdkCliCommand sdkCreateAvdCmd = SdkCliCommandFactory.getCommandsForSdk(androidSdk)
                     .getCreatedAvdCommand(getAvdName(), androidSdk.supportsSnapshots(),
-                            sdCardSize, screenResolution.getSkinName(), deviceDefinition,
+                            sdCardSize, screenResolution == null ? null : screenResolution.getSkinName(), deviceDefinition,
                             osVersion.getAndroidTargetName(), osVersion.getPackagePathOfSystemImage(targetAbi),
                             osVersion.getTagFromAbiString(targetAbi));
             boolean isUnix = !Functions.isWindows();
