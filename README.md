@@ -300,6 +300,14 @@ sense](http://developer.android.com/guide/practices/screens_support.html#range):
 Note that each variable refers to one of the matrix axes, *not* an
 Android Emulator plugin property.
 
+The emulator can't start from a path with a comma, and `${JOB_NAME}` has
+commas in a matrix job (`my-job/density=160,os=5.0`). If you keep the
+emulators in the workspace and the path of the workspace has a comma, the
+plugin starts the emulator through a link in the `android-emulator-homes`
+folder of the agent. It can't do that on Windows. There, use
+`${SHORT_COMBINATION}` as the "Child Directory" of the custom workspace to
+get a short folder name for each combination.
+
 ### Pipeline
 
 First, add an Android SDK under *Manage Jenkins » Tools*, in the "Android

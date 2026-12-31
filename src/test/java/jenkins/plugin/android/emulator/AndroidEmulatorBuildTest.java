@@ -50,9 +50,27 @@ class AndroidEmulatorBuildTest {
         createTool("platform-tools/adb", "");
         createTool("tools/bin/avdmanager", "");
         createTool("tools/bin/sdkmanager", "");
-        createTool("emulator/emulator", "printf '%s\\n' \"$@\" > '" + sdk + "'/tmp.$$\nmv '" + sdk + "'/tmp.$$ '" + sdk + "'/args.$$\n");
+        createTool("emulator/emulator", recordArguments());
         j.jenkins.getDescriptorByType(AndroidSDKInstallation.DescriptorImpl.class).setInstallations(
                 new AndroidSDKInstallation("sdk", sdk.toString(), Collections.emptyList(), null));
+    }
+
+    @Test
+    void emulatorStartsThroughLinkWhenWorkspaceHasComma() throws Exception {
+        createTool("emulator/emulator", "echo \"$ANDROID_AVD_HOME\" > '" + sdk + "/home'\n" + recordArguments());
+        WorkflowJob job = j.createProject(WorkflowJob.class);
+        job.setDefinition(new CpsFlowDefinition("node { ws('" + sdk + "/a,b') { androidEmulator(emulatorTool: 'sdk',"
+                + " osVersion: 'android-34', targetABI: 'x86_64', screenDensity: '420', screenResolution: '1080x1920',"
+                + " avdName: 'test', homeLocationStrategy: workspace()) { } } }", true));
+        WorkflowRun run = job.scheduleBuild2(0).waitForStart();
+        reportPortUntilEnd(run);
+        j.assertBuildStatusSuccess(j.waitForCompletion(run));
+
+        String avdHome = Files.readString(sdk.resolve("home")).trim();
+        assertThat(avdHome).doesNotContain(",");
+        assertThat(Path.of(avdHome).toRealPath()).isEqualTo(sdk.resolve("a,b/.android/avd").toRealPath());
+        assertThat(sdk.resolve("a,b/.android/avd/test.ini")).content().contains("path=" + avdHome + "/test.avd");
+        j.assertLogNotContains("there is a comma", run);
     }
 
     @Test
@@ -175,6 +193,11 @@ class AndroidEmulatorBuildTest {
             }
             Thread.sleep(100);
         }
+    }
+
+    /** Script for a stub emulator that writes its arguments to a file, which appears when it's complete. */
+    private String recordArguments() {
+        return "printf '%s\\n' \"$@\" > '" + sdk + "'/tmp.$$\nmv '" + sdk + "'/tmp.$$ '" + sdk + "'/args.$$\n";
     }
 
     private List<Path> argumentFiles() throws IOException {
