@@ -578,7 +578,13 @@ case the monkey information does not indicate success.
 
 Once the emulator is ready for use, its log is captured until the build
 finishes. This corresponds to the output of "`adb logcat -v time`", i.e.
-the main log output including timestamps.  
+the main log output including timestamps. To change that, set "Logcat
+arguments" in the advanced options of the emulator. For example,
+"`-v threadtime`" adds the process and thread ids, and
+"`-v time MyTag:D *:S`" only keeps the messages of `MyTag`. A value with
+spaces needs two kinds of quotes, because the shell on the device reads
+it too, for example `-v time -T "'01-01 00:00:00.000'"`.
+
 This will be archived automatically as a build artifact, with the name
 `logcat.txt`.
 
