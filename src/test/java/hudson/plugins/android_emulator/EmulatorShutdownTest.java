@@ -106,6 +106,22 @@ class EmulatorShutdownTest {
         j.assertLogContains("adb kill-server", build);
     }
 
+    @Test
+    void killTaskWaitsUntilProcessesAreGone() throws Exception {
+        ProcessBuilder builder = new ProcessBuilder("sh", "-c", "trap '' TERM; echo ready; " + LOOP);
+        builder.environment().put(KillEmulatorTask.COOKIE, "test-cookie");
+        Process process = builder.start();
+        try {
+            assertThat(process.getInputStream().read()).isEqualTo('r');
+
+            new KillEmulatorTask("test-cookie").call();
+
+            assertThat(process.toHandle().isAlive()).isFalse();
+        } finally {
+            process.destroyForcibly();
+        }
+    }
+
     private FreeStyleBuild runEmulatorJob(Node node) throws Exception {
         FreeStyleBuild build = createEmulatorJob(node).scheduleBuild2(0).get(90, TimeUnit.SECONDS);
         j.assertLogContains("Stopping Android emulator", build);

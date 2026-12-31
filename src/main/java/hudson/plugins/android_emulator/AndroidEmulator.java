@@ -654,42 +654,26 @@ public class AndroidEmulator extends BuildWrapper implements Serializable {
         } catch (InterruptedException e) {
             // The build was aborted while we waited: don't wait any longer, but do clean up the rest
             interruption = e;
-            emu.killForcibly();
-        }
-
-        // Clean up logging process
-        if (logcatProcess != null) {
-            if (logcatProcess.isAlive()) {
-                // This should have stopped when the emulator was,
-                // but if not attempt to kill the process manually.
-                // First, give it a final chance to finish cleanly.
-                Thread.sleep(3 * 1000);
-                if (logcatProcess.isAlive()) {
-                    Utils.killProcess(logcatProcess, KILL_PROCESS_TIMEOUT_MS);
-                    if (Thread.interrupted()) {
-                        interruption = new InterruptedException();
-                    }
-                }
-            }
             try {
-                logcatStream.close();
-            } catch (Exception ignore) {}
-
-            // Archive the logs
-            if (logcatFile.length() != 0 && artifactManager != null && launcher != null && listener != null) {
-                log(emu.logger(), Messages.ARCHIVING_LOG());
-                final FilePath workspace = logcatFile.getParent();
-                final Map<String, String> artifacts = Collections.singletonMap("logcat.txt", logcatFile.getName());
-                artifactManager.archive(workspace, launcher, listener, artifacts);
+                emu.killForcibly();
+            } catch (IOException | InterruptedException | RuntimeException ex) {
+                log(emu.logger(), Messages.EMULATOR_SHUTDOWN_FAILED());
             }
-            logcatFile.delete();
         }
 
-        final SdkCliCommand killCmd = SdkCliCommandFactory.getCommandsForSdk(androidSdk).getAdbKillServerCommand();
-        ArgumentListBuilder adbKillCmd = emu.getToolCommand(killCmd);
-        emu.getProcStarter(adbKillCmd).join();
-
-        emu.cleanUp();
+        // Whatever goes wrong with the log, stop adb and give the ports back
+        try {
+            finishLogcat(emu, logcatProcess, logcatFile, logcatStream, artifactManager, launcher, listener);
+        } catch (InterruptedException e) {
+            interruption = e;
+        } finally {
+            try {
+                final SdkCliCommand killCmd = SdkCliCommandFactory.getCommandsForSdk(androidSdk).getAdbKillServerCommand();
+                emu.getProcStarter(emu.getToolCommand(killCmd)).join();
+            } finally {
+                emu.cleanUp();
+            }
+        }
 
         // Delete the emulator, if required
         if (deleteAfterBuild) {
@@ -709,6 +693,37 @@ public class AndroidEmulator extends BuildWrapper implements Serializable {
         if (interruption != null) {
             throw interruption;
         }
+    }
+
+    /** Stops logcat and archives its output. */
+    private static void finishLogcat(AndroidEmulatorContext emu, @Nullable Proc logcatProcess,
+            @Nullable FilePath logcatFile, @Nullable OutputStream logcatStream, @Nullable ArtifactManager artifactManager,
+            @Nullable Launcher launcher, @Nullable BuildListener listener) throws IOException, InterruptedException {
+        if (logcatProcess == null) {
+            return;
+        }
+        if (logcatProcess.isAlive()) {
+            // This should have stopped when the emulator was,
+            // but if not attempt to kill the process manually.
+            // First, give it a final chance to finish cleanly.
+            Thread.sleep(3 * 1000);
+            if (logcatProcess.isAlive()) {
+                Utils.killProcess(logcatProcess, KILL_PROCESS_TIMEOUT_MS);
+            }
+        }
+        try {
+            logcatStream.close();
+        } catch (Exception ignore) {}
+
+        // Archive the logs
+        if (logcatFile.length() != 0 && artifactManager != null && launcher != null && listener != null) {
+            log(emu.logger(), Messages.ARCHIVING_LOG());
+            final FilePath workspace = logcatFile.getParent();
+            final Map<String, String> artifacts = Collections.singletonMap("logcat.txt", logcatFile.getName());
+            artifactManager.archive(workspace, launcher, listener, artifacts);
+        }
+        logcatFile.delete();
+        throwIfInterrupted();
     }
 
     /** Stops the emulator process, by force if it does not end by itself. */
