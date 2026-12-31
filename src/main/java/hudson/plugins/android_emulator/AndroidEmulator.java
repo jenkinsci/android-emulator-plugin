@@ -326,8 +326,9 @@ public class AndroidEmulator extends BuildWrapper implements Serializable {
             return null;
         }
 
-        // Update emulator configuration with desired hardware properties
-        if (!emuConfig.isNamedEmulator() && hardwareProperties.length != 0) {
+        // Update emulator configuration with desired hardware properties.
+        // This is also needed without any, to undo those of an earlier build
+        if (!emuConfig.isNamedEmulator()) {
             Callable<Void, IOException> task = emuConfig.getEmulatorConfigTask(hardwareProperties, listener);
             channel.call(task);
         }
