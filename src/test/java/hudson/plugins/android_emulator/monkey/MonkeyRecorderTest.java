@@ -23,6 +23,7 @@ class MonkeyRecorderTest {
     private static final String MONKEY_CRASH = "// CRASH";
     private static final String MONKEY_ANR = "// NOT RESPONDING";
     private static final String MONKEY_SUCCESS = "// Monkey finished";
+    private static final String MONKEY_NO_ACTIVITIES = "** No activities found to run, monkey aborted.";
 
     @Test
     void testNotRunForBuild_Aborted() throws InterruptedException, IOException {
@@ -101,6 +102,24 @@ class MonkeyRecorderTest {
     @Test
     void testSuccess() {
         parseOutputAndAssert(MONKEY_SUCCESS, MonkeyResult.Success);
+    }
+
+    @Test
+    void testNoActivitiesFound() {
+        String output = ":Monkey: seed=0 count=1234\n";
+        output += MONKEY_NO_ACTIVITIES;
+        parseOutputAndAssert(output, MonkeyResult.NoActivityFound, 0, 1234);
+    }
+
+    @Test
+    void testNoActivitiesFound_FailureBegetsFailure() {
+        parseOutputAndAssert(MONKEY_NO_ACTIVITIES, BuildOutcome.FAILURE, Result.FAILURE, MonkeyResult.NoActivityFound);
+    }
+
+    @Test
+    void testNoActivitiesFound_Summary() {
+        String summary = new MonkeyAction(MonkeyResult.NoActivityFound).getSummary();
+        assertTrue(summary.contains("No activities found to run"), summary);
     }
 
     @Test
