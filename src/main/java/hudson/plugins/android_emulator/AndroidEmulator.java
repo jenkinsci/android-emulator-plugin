@@ -36,6 +36,7 @@ import jenkins.model.ArtifactManager;
 import jenkins.model.Jenkins;
 import net.sf.json.JSONObject;
 
+import org.apache.commons.lang3.StringUtils;
 import org.kohsuke.stapler.DataBoundConstructor;
 import org.kohsuke.stapler.DataBoundSetter;
 import org.kohsuke.stapler.QueryParameter;
@@ -383,6 +384,9 @@ public class AndroidEmulator extends BuildWrapper implements Serializable {
         final EnvVars additionalEnvVars = Utils.getEnvironmentVarsFromEmulatorArgs(emulatorArgs);
 
         // Start emulator process
+        if (StringUtils.contains(androidSdk.getSdkHome(), ',')) {
+            log(logger, Messages.EMULATOR_PATH_HAS_COMMA(androidSdk.getSdkHome()));
+        }
         if (snapshotState == SnapshotState.BOOT) {
             log(logger, Messages.STARTING_EMULATOR_FROM_SNAPSHOT());
         } else if (snapshotState == SnapshotState.INITIALISE) {

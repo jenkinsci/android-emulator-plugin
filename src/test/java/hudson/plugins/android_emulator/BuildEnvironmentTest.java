@@ -5,6 +5,10 @@ import static org.assertj.core.api.Assumptions.assumeThat;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import hudson.EnvVars;
+import hudson.matrix.Axis;
+import hudson.matrix.AxisList;
+import hudson.matrix.MatrixProject;
+import hudson.matrix.MatrixRun;
 import hudson.model.Action;
 import hudson.model.Cause;
 import hudson.model.EnvironmentContributingAction;
@@ -144,6 +148,49 @@ class BuildEnvironmentTest {
         assertToolsUsedJdkOfJob("android list", "android update sdk", "android update project");
     }
 
+    @Test
+    void commaInCustomWorkspaceOfMatrixJobIsReported() throws Exception {
+        createCurrentSdk();
+
+        MatrixRun run = runMatrixJob(temp.resolve("ws") + "/${JOB_NAME}-${BUILD_NUMBER}", null);
+
+        assertThat(run.getWorkspace().getRemote()).contains("density=160,os=5.0");
+        j.assertLogContains("there is a comma in the path of its files: " + run.getWorkspace().getRemote(), run);
+    }
+
+    @Test
+    void matrixJobHasNoCommaInWorkspaceByDefault() throws Exception {
+        createCurrentSdk();
+
+        j.assertLogNotContains("there is a comma", runMatrixJob(null, null));
+    }
+
+    @Test
+    void matrixJobHasNoCommaInWorkspaceWithShortCombination() throws Exception {
+        createCurrentSdk();
+
+        j.assertLogNotContains("there is a comma",
+                runMatrixJob(temp.resolve("ws").toString(), "${SHORT_COMBINATION}"));
+    }
+
+    private MatrixRun runMatrixJob(String workspace, String childWorkspace) throws Exception {
+        MatrixProject project = j.createProject(MatrixProject.class);
+        project.setAxes(new AxisList(new Axis("density", "160"), new Axis("os", "5.0")));
+        project.setCustomWorkspace(workspace);
+        project.setChildCustomWorkspace(childWorkspace);
+        project.getBuildWrappersList().add(createEmulator("${os}", "${density}"));
+        MatrixRun run = project.scheduleBuild2(0).get(60, TimeUnit.SECONDS).getExactRuns().get(0);
+        j.assertLogContains("Starting Android emulator", run);
+        return run;
+    }
+
+    private static AndroidEmulator createEmulator(String osVersion, String density) {
+        AndroidEmulator emulator = new AndroidEmulator(null, osVersion, density, "WVGA", null, null,
+                null, false, false, false, false, 0, 0, null, "x86", null, null, null);
+        emulator.setAdbTimeout(1); // Without a timeout, the plugin waits forever for the emulator
+        return emulator;
+    }
+
     private FreeStyleProject createJob() throws IOException {
         FreeStyleProject project = j.createFreeStyleProject();
         project.setJDK(j.jenkins.getJDK("job-jdk"));
@@ -153,10 +200,7 @@ class BuildEnvironmentTest {
     /** Runs a job that creates an emulator. The stub emulator exits at once, so it never boots. */
     private FreeStyleBuild runEmulatorJob(Action... actions) throws Exception {
         FreeStyleProject project = createJob();
-        AndroidEmulator emulator = new AndroidEmulator(null, "5.0", "160", "WVGA", null, null,
-                null, false, false, false, false, 0, 0, null, "x86", null, null, null);
-        emulator.setAdbTimeout(1); // Without a timeout, the plugin waits forever for the emulator
-        project.getBuildWrappersList().add(emulator);
+        project.getBuildWrappersList().add(createEmulator("5.0", "160"));
         FreeStyleBuild build = project.scheduleBuild2(0, new Cause.UserIdCause(), actions).get(60, TimeUnit.SECONDS);
         j.assertLogContains("Starting Android emulator", build);
         return build;

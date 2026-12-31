@@ -50,6 +50,19 @@ class AndroidEmulatorBuildTest {
     }
 
     @Test
+    void commaInPathOfEmulatorIsReported() throws Exception {
+        WorkflowJob job = j.createProject(WorkflowJob.class);
+        job.setDefinition(new CpsFlowDefinition("node { ws('" + sdk + "/a,b') { androidEmulator(emulatorTool: 'sdk',"
+                + " osVersion: 'android-34', targetABI: 'x86_64', screenDensity: '420', screenResolution: '1080x1920',"
+                + " avdName: 'test', homeLocationStrategy: workspace()) { } } }", true));
+        WorkflowRun run = job.scheduleBuild2(0).waitForStart();
+        reportPortUntilEnd(run);
+        j.waitForCompletion(run);
+
+        j.assertLogContains("there is a comma in the path of its files: " + sdk + "/a,b", run);
+    }
+
+    @Test
     void waitIsLimitedByDefault() throws Exception {
         assertThat(emulatorArguments("")).contains("-report-console tcp:" + REPORT_PORT + ",max=60");
     }

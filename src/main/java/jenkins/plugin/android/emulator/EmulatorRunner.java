@@ -159,6 +159,9 @@ public class EmulatorRunner {
                 .execute();
 
         // start emulator
+        if (StringUtils.contains(avdHome, ',')) {
+            listener.getLogger().println(Messages.EMULATOR_PATH_HAS_COMMA(avdHome));
+        }
         EmulatorCLIBuilder.with(emulator) //
                 .avdName(config.getAVDName()) //
                 .dataDir(avdHome) //
