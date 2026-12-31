@@ -33,6 +33,7 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Set;
 import java.util.StringTokenizer;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import edu.umd.cs.findbugs.annotations.CheckForNull;
@@ -63,6 +64,9 @@ public class SDKManagerCLIBuilder {
     }
 
     static class ListPackagesParser implements OutputParser<SDKPackages> {
+        /** A package in the list of the Command-Line Tools 24 and later: path, version and description. */
+        private static final Pattern ROW_WITHOUT_HEADER = Pattern.compile("(\\S+)\\s+(\\d\\S*)\\s+(.+)");
+
         @Override
         public SDKPackages parse(InputStream input) throws IOException {
             SDKPackages result = new SDKPackages();
@@ -91,6 +95,19 @@ public class SDKManagerCLIBuilder {
                     continue;
                 } else if (isHeader(lcLine)) {
                     columns = createMapping(lcLine);
+                    continue;
+                }
+
+                if (columns == null) {
+                    Matcher row = ROW_WITHOUT_HEADER.matcher(line);
+                    if (row.matches()) {
+                        SDKPackage sdkPackage = new SDKPackage();
+                        // These tools print platforms/android-34, all others platforms;android-34
+                        sdkPackage.setId(row.group(1).replace('/', ';'));
+                        sdkPackage.setVersion(new Version(row.group(2)));
+                        sdkPackage.setDescription(row.group(3));
+                        bucket.add(sdkPackage);
+                    }
                     continue;
                 }
 
