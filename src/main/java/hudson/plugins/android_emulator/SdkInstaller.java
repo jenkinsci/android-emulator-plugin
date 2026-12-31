@@ -142,11 +142,15 @@ public class SdkInstaller {
             optOutOfSdkStatistics(launcher, listener, androidSdkHome);
         }
 
-        // If we made it this far, confirm completion by writing our our metadata file
-        getInstallationInfoFilename(node).write(Constants.SDK_TOOLS_DEFAULT_BUILD_ID, "UTF-8");
+        // Create an SDK object now that all the components should exist
+        final AndroidSdk installedSdk = Utils.getAndroidSdk(launcher, androidHome, androidSdkHome);
+        if (installedSdk == null) {
+            throw new SdkInstallationException(Messages.SDK_COMPONENTS_MISSING(androidHome));
+        }
 
-        // Create an SDK object now that all the components exist
-        return Utils.getAndroidSdk(launcher, androidHome, androidSdkHome);
+        // If we made it this far, confirm completion by writing our metadata file
+        getInstallationInfoFilename(node).write(Constants.SDK_TOOLS_DEFAULT_BUILD_ID, "UTF-8");
+        return installedSdk;
     }
 
     private static AndroidSdk getAndroidSdkForNode(Node node, final String androidHome,
@@ -201,10 +205,12 @@ public class SdkInstaller {
 
             // Success!
             log(listener.getLogger(), Messages.BASE_SDK_INSTALLED());
-        } else {
-            throw new IOException("Failed to donwload SDK archive");
+        } else if (!toolsSubdir.child("bin").exists()) {
+            throw new IOException("Failed to download SDK archive");
         }
 
+        // If nothing was downloaded, the tools are there already, for example because an earlier
+        // build could not install the other components
         return installDir;
     }
 

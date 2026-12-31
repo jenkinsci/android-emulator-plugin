@@ -77,7 +77,8 @@ configuration page.
 To use your own SDK, first untick "Automatically install Android
 components when required" on the main Jenkins configuration page. It is
 ticked by default, and the plugin then installs and uses its own SDK
-unless the one it finds is Command-Line Tools 2.1.
+unless the one it finds has Command-Line Tools 2.1 or later. It also adds
+missing components, such as system images, to the SDK that it uses.
 
 On the Jenkins agent, use Android Studio's **SDK Manager** or the
 [`sdkmanager`](https://developer.android.com/tools/sdkmanager) command
@@ -92,21 +93,15 @@ the account that runs the agent so it can access the same virtual devices.
   use Android Studio's Device Manager or
   [`avdmanager`](https://developer.android.com/tools/avdmanager).
 
-**Check the SDK layout.** For a non-legacy SDK, the plugin checks for
-`emulator/`, `platform-tools/`, `tools/` and `tools/bin/` under the SDK
-root. It looks for `sdkmanager` and `avdmanager` in `cmdline-tools/bin/`.
-If Android Studio installed them under `cmdline-tools/latest/bin/`,
-that path alone won't work. Make the package's `bin/` and `lib/`
-available directly under `cmdline-tools/` on the agent.
+**Check the SDK layout.** The plugin looks for `emulator/`,
+`platform-tools/` and the Command-Line Tools under the SDK root. It uses
+the tools in `cmdline-tools/latest/bin/`, where Android Studio and
+`sdkmanager` install them, then `cmdline-tools/bin/`, then `tools/bin/`.
+A directory with a version number, such as `cmdline-tools/16.0/`, is not
+found: install the `cmdline-tools;latest` package instead.
 
-If the SDK lacks `tools/` and `tools/bin/`, create both directories.
-During discovery the plugin also reads `tools/source.properties` for
-`Pkg.Revision` and `Pkg.Path`. If that file is missing, copy the installed
-Command-Line Tools package's `source.properties` into `tools/`, and copy
-it again when you upgrade the package. Do the same if your SDK has the
-layout above but the file still comes from SDK Tools older than 25.3.
-Otherwise the plugin looks for the emulator in `tools/` instead of
-`emulator/`. If your SDK still uses that old layout, keep its file.
+If the SDK also has SDK Tools older than 25.3 in `tools/`, the plugin
+uses those only when there is no `emulator/` directory.
 
 **Check the AVD home.** For a named device, verify that the agent can
 read `.android/avd/<name>.avd/config.ini` under the home directory the
@@ -650,6 +645,18 @@ services from starting UIs for security reasons.
 If you really need to see the emulator UI, you can either run Jenkins
 not as a service, or add an agent node to Jenkins (e.g. launch agent via
 JNLP on the same machine) which will bypass this isolation.
+
+### Gradle says "No connected devices!"
+
+Each build uses its own port for the ADB server, which Gradle reads from
+`ANDROID_ADB_SERVER_PORT`. A Gradle daemon that is still running from an
+earlier build keeps using the port of that build, so it can't find the
+emulator of the current one. Run Gradle without the daemon for the tasks
+that need the emulator:
+
+```
+./gradlew --no-daemon connectedAndroidTest
+```
 
 ### Unexpected timeouts or hanging during build
 
