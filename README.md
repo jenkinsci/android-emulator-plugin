@@ -233,6 +233,10 @@ use a custom OS image, screen density, resolution or locale.
 Screen resolutions can be entered either using the named values, or as a
 "width times height" dimension, e.g. `480x800`.
 
+If you leave the screen resolution empty, the emulator gets the screen size
+of the device definition. Without a device definition either, the Android
+SDK decides, which gives a small screen (320x640 with Android 14).
+
 You can specify multiple hardware properties such as the heap size for
 each Android app, or whether the device has a GPS by clicking the button
 "Add custom hardware property" and entering the values. See the inline
@@ -392,7 +396,7 @@ environment relating to the emulator in use:
 | `ANDROID_AVD_LOCALE`      | `en_GB`                           | Locale of the AVD                                                                         |
 | `ANDROID_AVD_OS`          | `2.1`                             | OS version of the running AVD                                                             |
 | `ANDROID_AVD_DENSITY`     | `160`                             | Screen density in dpi of the AVD                                                          |
-| `ANDROID_AVD_RESOLUTION`  | `HVGA`                            | Screen resolution, named or dimension, of the AVD                                         |
+| `ANDROID_AVD_RESOLUTION`  | `HVGA`                            | Screen resolution, named or dimension, of the AVD. Not set if the job does not set one    |
 | `ANDROID_AVD_SKIN`        | `HVGA`                            | Skin being used by the AVD, e.g. `WQVGA432` or `480x800`                                  |
 | `ANDROID_ADB_SERVER_PORT` | `51292`                           | Port that the AVD server for this build is running on (random for each build)             |
 | `ANDROID_TMP_LOGCAT_FILE` | `/var/tmp/logcat_943239.log`      | Temporary file to which logcat output is written during the build (random for each build) |

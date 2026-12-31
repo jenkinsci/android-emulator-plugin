@@ -564,8 +564,10 @@ public class AndroidEmulator extends BuildWrapper implements Serializable {
                 if (!emuConfig.isNamedEmulator()) {
                     env.put(Constants.ENV_VAR_ANDROID_AVD_OS, emuConfig.getOsVersion().toString());
                     env.put(Constants.ENV_VAR_ANDROID_AVD_DENSITY, emuConfig.getScreenDensity().toString());
-                    env.put(Constants.ENV_VAR_ANDROID_AVD_RESOLUTION, emuConfig.getScreenResolution().toString());
-                    env.put(Constants.ENV_VAR_ANDROID_AVD_SKIN, emuConfig.getScreenResolution().getSkinName());
+                    if (emuConfig.getScreenResolution() != null) {
+                        env.put(Constants.ENV_VAR_ANDROID_AVD_RESOLUTION, emuConfig.getScreenResolution().toString());
+                        env.put(Constants.ENV_VAR_ANDROID_AVD_SKIN, emuConfig.getScreenResolution().getSkinName());
+                    }
                     env.put(Constants.ENV_VAR_ANDROID_AVD_LOCALE, emuConfig.getDeviceLocale());
                 }
                 if (androidSdk.hasKnownRoot()) {
@@ -1056,7 +1058,7 @@ public class AndroidEmulator extends BuildWrapper implements Serializable {
         private ValidationResult doCheckScreenResolution(String resolution, String density,
                 String osVersion, boolean allowVariables) {
             if (resolution == null || resolution.equals("")) {
-                return ValidationResult.error(Messages.SCREEN_RESOLUTION_REQUIRED());
+                return ValidationResult.ok(); // The device decides
             }
             String regex = Constants.REGEX_SCREEN_RESOLUTION_FULL;
             if (allowVariables) {
