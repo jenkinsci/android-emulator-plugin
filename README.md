@@ -328,7 +328,7 @@ pipeline {
                         adb(
                             emulatorTool: 'android-sdk',
                             homeLocationStrategy: workspace(),
-                            arguments: '-s emulator-5554 wait-for-device'
+                            arguments: 'wait-for-device'
                         )
                     }
                 }
@@ -363,17 +363,19 @@ Before you use these steps, note that:
     zone. Put double quotes around a value that contains spaces.
 -   `wait-for-device` returns when `adb` can reach the emulator, which can
     be before Android has finished booting.
--   Ports are fixed, so run only one `androidEmulator` at a time on each
-    machine. The emulator is always `emulator-5554`. Pass it to `adb` with
-    `-s`, in case another device is connected.
+-   Several `androidEmulator` steps can run at the same time on one machine.
+    Each one gets free ports, and needs its own `avdName`. Inside the block,
+    `ANDROID_SERIAL` is the serial of its emulator, for example
+    `emulator-5554`. `adb` uses that variable by itself.
 -   The emulator always runs without a window. It is not stopped at the end
     of the `androidEmulator` block, but when the build leaves the agent.
 -   `screenDensity` and `screenResolution` are required, but are not applied
     to the emulator yet. The same goes for `sdCardSize`, `deviceDefinition`
     and `hardwareProperties`, which are optional.
--   The variables listed under [Environment](#environment), such as
-    `ANDROID_SERIAL`, are only set in Freestyle jobs. In a Pipeline, use
-    `ANDROID_SDK_ROOT` to find the SDK.
+-   Of the variables listed under [Environment](#environment), the block has
+    `ANDROID_SERIAL`, `ANDROID_AVD_DEVICE`, `ANDROID_AVD_NAME`,
+    `ANDROID_AVD_USER_PORT` and `ANDROID_AVD_ADB_PORT`. The others are only
+    set in Freestyle jobs. Use `ANDROID_SDK_ROOT` to find the SDK.
 
 ## Build execution
 
