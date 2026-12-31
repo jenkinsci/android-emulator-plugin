@@ -659,6 +659,8 @@ public class AndroidEmulator extends BuildWrapper implements Serializable {
             } catch (IOException | InterruptedException | RuntimeException ex) {
                 log(emu.logger(), Messages.EMULATOR_SHUTDOWN_FAILED());
             }
+        } catch (IOException | RuntimeException e) {
+            log(emu.logger(), Messages.EMULATOR_SHUTDOWN_FAILED());
         }
 
         // Whatever goes wrong with the log, stop adb and give the ports back
@@ -744,11 +746,13 @@ public class AndroidEmulator extends BuildWrapper implements Serializable {
             throwIfInterrupted();
             if (emu.process().isAlive()) {
                 log(emu.logger(), Messages.FORCING_EMULATOR_TO_STOP());
-                emu.killForcibly();
-                if (!emu.waitForExit(KILL_PROCESS_TIMEOUT_MS)) {
-                    log(emu.logger(), Messages.EMULATOR_SHUTDOWN_FAILED());
-                }
             }
+        }
+
+        // Always do this: a process that the emulator started can still run after the emulator has ended
+        emu.killForcibly();
+        if (!emu.waitForExit(KILL_PROCESS_TIMEOUT_MS)) {
+            log(emu.logger(), Messages.EMULATOR_SHUTDOWN_FAILED());
         }
     }
 

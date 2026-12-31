@@ -93,6 +93,17 @@ class EmulatorShutdownTest {
     }
 
     @Test
+    void childThatOutlivesEmulatorIsKilled() throws Exception {
+        script("emulator/emulator", "echo $$ >> '" + pids + "'",
+                "sh -c 'trap \"\" TERM; echo $$ >> \"" + pids + "\"; " + LOOP + "' &", LOOP);
+
+        FreeStyleBuild build = runEmulatorJob(j.jenkins);
+
+        assertNoProcessLeft(2);
+        j.assertLogNotContains("The emulator does not stop", build);
+    }
+
+    @Test
     void abortWhileStoppingStillCleansUp() throws Exception {
         script("emulator/emulator", "trap '' TERM", "echo $$ >> '" + pids + "'", LOOP);
 
