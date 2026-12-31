@@ -10,6 +10,7 @@ public interface ToolLocator {
     public static final String TOOLS_DIR = "tools";
     public static final String TOOLS_BIN_DIR = "tools/bin";
     public static final String CMD_TOOLS_BIN_DIR = "cmdline-tools/bin";
+    public static final String CMD_TOOLS_LATEST_BIN_DIR = "cmdline-tools/latest/bin";
 
     @SuppressFBWarnings("MS_MUTABLE_ARRAY")
     public static final String[] SDK_DIRECTORIES_LEGACY = {

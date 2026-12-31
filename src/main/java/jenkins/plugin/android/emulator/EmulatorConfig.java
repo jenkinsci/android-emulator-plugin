@@ -61,6 +61,7 @@ public class EmulatorConfig {
     private int adbServerPort = AndroidSDKConstants.ADB_DEFAULT_SERVER_PORT;
     private int adbConnectionTimeout;
     private int reportConsolePort = 50000;
+    private int consolePort = 5554;
 
     public void setADBServerPort(int port) {
         this.adbServerPort = port;
@@ -192,6 +193,14 @@ public class EmulatorConfig {
 
     public void setADBConnectionTimeout(int adbConnectionTimeout) {
         this.adbConnectionTimeout = adbConnectionTimeout;
+    }
+
+    public int getConsolePort() {
+        return consolePort;
+    }
+
+    public void setConsolePort(int port) {
+        this.consolePort = port;
     }
 
     public int getReportPort() {
