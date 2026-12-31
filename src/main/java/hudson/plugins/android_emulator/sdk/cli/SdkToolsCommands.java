@@ -9,7 +9,7 @@ import java.util.List;
  */
 public interface SdkToolsCommands {
 
-    SdkCliCommand getSdkInstallAndUpdateCommand(final String proxySettings, final List<String> components);
+    SdkCliCommand getSdkInstallAndUpdateCommand(final List<String> components);
     SdkCliCommand getListSdkComponentsCommand();
     SdkCliCommand getListExistingTargetsCommand();
     SdkCliCommand getListSystemImagesCommand();

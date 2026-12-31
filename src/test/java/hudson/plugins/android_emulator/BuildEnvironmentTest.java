@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assumptions.assumeThat;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import hudson.EnvVars;
+import hudson.ProxyConfiguration;
 import hudson.model.Action;
 import hudson.model.Cause;
 import hudson.model.EnvironmentContributingAction;
@@ -192,6 +193,48 @@ class BuildEnvironmentTest {
         project.scheduleBuild2(0).get(60, TimeUnit.SECONDS);
 
         assertToolsUsedJdkOfJob("android list", "android update sdk", "android update project");
+    }
+
+    @Test
+    void sdkManagerUsesProxyOfJenkins() throws Exception {
+        createCurrentSdk();
+        script(sdk.resolve("cmdline-tools/bin/sdkmanager"), "echo \"$*\" >> '" + toolLog + ".args'");
+        j.jenkins.setProxy(new ProxyConfiguration("proxy.example.com", 3128));
+
+        runEmulatorJob();
+
+        assertThat(Files.readAllLines(temp.resolve("tools.log.args")))
+                .anyMatch(call -> call.contains("system-images"))
+                .allSatisfy(call -> assertThat(call)
+                        .contains("--proxy=http --proxy_host=proxy.example.com --proxy_port=3128 "));
+    }
+
+    @Test
+    void sdkManagerConnectsDirectlyToExcludedHost() throws Exception {
+        createCurrentSdk();
+        script(sdk.resolve("cmdline-tools/bin/sdkmanager"), "echo \"$*\" >> '" + toolLog + ".args'");
+        j.jenkins.setProxy(new ProxyConfiguration("proxy.example.com", 3128, null, null, "*.google.com"));
+
+        runEmulatorJob();
+
+        assertThat(Files.readAllLines(temp.resolve("tools.log.args")))
+                .isNotEmpty().noneMatch(call -> call.contains("proxy"));
+    }
+
+    @Test
+    void legacyToolUsesProxyOfJenkins() throws Exception {
+        createLegacySdk();
+        script(sdk.resolve("tools/android"), "echo \"$*\" >> '" + toolLog + ".args'");
+        j.jenkins.setProxy(new ProxyConfiguration("proxy.example.com", 3128));
+        FreeStyleProject project = createJob();
+        project.setScm(new SingleFileSCM("project.properties", "target=android-21\n"));
+        project.getBuildersList().add(new ProjectPrerequisitesInstaller());
+
+        project.scheduleBuild2(0).get(60, TimeUnit.SECONDS);
+
+        assertThat(Files.readAllLines(temp.resolve("tools.log.args")))
+                .anyMatch(call -> call.matches("update sdk .* --proxy-host proxy.example.com --proxy-port 3128"))
+                .filteredOn(call -> call.startsWith("list target")).noneMatch(call -> call.contains("proxy"));
     }
 
     private FreeStyleProject createJob() throws IOException {
