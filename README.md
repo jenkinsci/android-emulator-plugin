@@ -558,6 +558,11 @@ Don't forget to archive this file by using "Archive the artifacts"
 option under "Post-build Actions" if you want to keep the monkey output
 for future reference!
 
+To see what was on the screen when the monkey stopped early, for example
+because the app crashed, tick "Screenshot on failure" under "Advanced".
+The screenshot is saved next to the output, as "`monkey.png`", so archive
+that file too. This needs Android 5.0 or later.
+
 ![](docs/images/android_monkey-run.png)
 
 #### Parsing `monkey` output

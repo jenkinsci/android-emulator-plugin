@@ -103,7 +103,7 @@ public class MonkeyRecorder extends Recorder {
 
         // Determine outcome
         int eventsCompleted = 0;
-        if (monkeyOutput.contains("// Monkey finished")) {
+        if (hasMonkeyFinished(monkeyOutput)) {
             result = MonkeyResult.Success;
             eventsCompleted = totalEventCount;
         } else {
@@ -137,6 +137,11 @@ public class MonkeyRecorder extends Recorder {
         }
 
         return new MonkeyAction(result, eventsCompleted, totalEventCount);
+    }
+
+    /** Whether the monkey sent all its events. It stops early if the app crashes, for example. */
+    static boolean hasMonkeyFinished(String monkeyOutput) {
+        return monkeyOutput.contains("// Monkey finished");
     }
 
     public BuildStepMonitor getRequiredMonitorService() {

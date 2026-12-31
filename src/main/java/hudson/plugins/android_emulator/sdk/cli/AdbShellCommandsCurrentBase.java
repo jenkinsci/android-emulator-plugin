@@ -76,6 +76,13 @@ public class AdbShellCommandsCurrentBase implements AdbShellCommands {
         return getAdbShellCommand(deviceSerial, command);
     }
 
+    @Override
+    public SdkCliCommand getScreenshotCommand(final String deviceSerial) {
+        // Unlike 'shell', 'exec-out' does not change line endings, which would damage the picture
+        final String serial = deviceSerial == null || deviceSerial.isEmpty() ? "" : "-s " + deviceSerial + " ";
+        return new SdkCliCommand(Tool.ADB, serial + "exec-out screencap -p");
+    }
+
     /**
      * Generic method to generate and 'adb shell' command to run on the given device.
      *

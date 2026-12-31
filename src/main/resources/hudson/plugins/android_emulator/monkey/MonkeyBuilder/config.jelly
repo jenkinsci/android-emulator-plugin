@@ -22,6 +22,11 @@
             <f:description>${%Name of a file within the workspace to write monkey output to. Defaults to "monkey.txt" in the root of the workspace}</f:description>
         </f:entry>
 
+        <f:entry title="${%Screenshot on failure}">
+            <f:checkbox name="android-emulator.screenshotOnFailure" checked="${instance.screenshotOnFailure}" />
+            <f:description>${%Take a screenshot if the monkey stops early, for example because the app crashed. It gets the name of the output file with ".png" at the end, such as "monkey.png". Needs Android 5.0 or later}</f:description>
+        </f:entry>
+
         <f:entry title="${%Seed}">
             <f:textbox name="android-emulator.seed" value="${instance.seed}" default="0" style="width:12em" />
             <f:description>${%Seed value for the pseudo-random number generator. Enter a number, "timestamp", or "random". If 0 or not specified, a timestamp-based value will be used}</f:description>
