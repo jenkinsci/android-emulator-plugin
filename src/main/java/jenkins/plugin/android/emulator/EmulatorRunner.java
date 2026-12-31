@@ -163,7 +163,7 @@ public class EmulatorRunner {
                 .avdName(config.getAVDName()) //
                 .dataDir(avdHome) //
                 .locale(config.getLocale()) //
-                .reportConsoleTimeout(config.getADBConnectionTimeout()) //
+                .reportConsoleTimeout(config.getADBConnectionTimeout() / 1000) // in seconds
                 .reportConsolePort(config.getReportPort()) // FIXME
                 .proxy(proxy) //
                 .quickBoot(SNAPSHOT.NOT_PERSIST)

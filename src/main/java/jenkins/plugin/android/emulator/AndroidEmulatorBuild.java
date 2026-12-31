@@ -151,7 +151,7 @@ public class AndroidEmulatorBuild extends SimpleBuildWrapper {
         config.setHardware(hardwareProperties.stream() //
                 .map(p -> new HardwareProperty(Util.replaceMacro(p.getKey(), env), Util.replaceMacro(p.getValue(), env))) //
                 .collect(Collectors.toList()));
-        config.setADBConnectionTimeout(adbTimeout * 1000);
+        config.setADBConnectionTimeout(getAdbTimeout() * 1000);
         config.setReportPort(55000); // FIXME
 
         // validate input
