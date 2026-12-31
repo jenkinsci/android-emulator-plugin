@@ -664,18 +664,7 @@ public class AndroidEmulator extends BuildWrapper implements Serializable {
 
         // Clean up logging process
         if (logcatProcess != null) {
-            if (logcatProcess.isAlive()) {
-                // This should have stopped when the emulator was,
-                // but if not attempt to kill the process manually.
-                // First, give it a final chance to finish cleanly.
-                Thread.sleep(3 * 1000);
-                if (logcatProcess.isAlive()) {
-                    Utils.killProcess(logcatProcess, KILL_PROCESS_TIMEOUT_MS);
-                }
-            }
-            try {
-                logcatStream.close();
-            } catch (Exception ignore) {}
+            stopLogcat(logcatProcess, logcatStream, emu.launcher().getListener());
 
             // Archive the logs
             if (logcatFile.length() != 0 && artifactManager != null && launcher != null && listener != null) {
@@ -707,6 +696,24 @@ public class AndroidEmulator extends BuildWrapper implements Serializable {
                 log(emu.logger(), Messages.FAILED_TO_DELETE_AVD(ex.getLocalizedMessage()));
             }
         }
+    }
+
+    /** Waits until the output of logcat is complete, and closes the file. */
+    static void stopLogcat(Proc process, OutputStream stream, TaskListener listener) throws IOException, InterruptedException {
+        if (process.isAlive()) {
+            // This should have stopped when the emulator was,
+            // but if not attempt to kill the process manually.
+            // First, give it a final chance to finish cleanly.
+            Thread.sleep(3 * 1000);
+            if (process.isAlive()) {
+                Utils.killProcess(process, KILL_PROCESS_TIMEOUT_MS);
+            }
+        }
+        // A process that has ended can still have output on its way to the file
+        process.joinWithTimeout(KILL_PROCESS_TIMEOUT_MS, TimeUnit.MILLISECONDS, listener);
+        try {
+            stream.close();
+        } catch (IOException ignore) {}
     }
 
     /**
