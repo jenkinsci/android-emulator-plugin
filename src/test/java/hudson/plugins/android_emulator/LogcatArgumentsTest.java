@@ -2,11 +2,19 @@ package hudson.plugins.android_emulator;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
+import hudson.Proc;
 import hudson.model.FreeStyleBuild;
 import hudson.model.FreeStyleProject;
 import hudson.model.Result;
+import hudson.model.TaskListener;
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.io.OutputStream;
 import java.net.InetAddress;
 import java.net.Socket;
 import java.nio.charset.StandardCharsets;
@@ -77,6 +85,26 @@ class LogcatArgumentsTest {
         assertThat(emulator.getAdbTimeout()).isEqualTo(60);
     }
 
+    @Test
+    void waitsForOutputOfEndedProcess() throws Exception {
+        StringBuilder events = new StringBuilder();
+        Proc ended = mock(Proc.class);
+        when(ended.joinWithTimeout(anyLong(), any(), any())).thenAnswer(call -> {
+            events.append("output copied, ");
+            return 0;
+        });
+        OutputStream file = new ByteArrayOutputStream() {
+            @Override
+            public void close() {
+                events.append("file closed");
+            }
+        };
+
+        AndroidEmulator.stopLogcat(ended, file, TaskListener.NULL);
+
+        assertThat(events).hasToString("output copied, file closed");
+    }
+
     private FreeStyleProject createJob(JenkinsRule j, String logcatArguments) throws IOException {
         FreeStyleProject project = j.createFreeStyleProject();
         AndroidEmulator emulator = new AndroidEmulator(null, "5.0", "160", "WVGA", null, null,
@@ -126,13 +154,13 @@ class LogcatArgumentsTest {
     /** Tells the plugin that the emulator is running, as the real one does with -report-console. */
     private void reportEmulatorStarted(FreeStyleBuild build) throws Exception {
         Path arguments = sdk.resolve("args");
-        while (build.isBuilding()) {
+        // A test in another process can listen on the same port, so go on until this build has got the message
+        while (build.isBuilding() && !JenkinsRule.getLog(build).contains("the console is available")) {
             if (Files.exists(arguments)) {
                 Matcher ports = Pattern.compile("-ports (\\d+),.*tcp:(\\d+)").matcher(Files.readString(arguments));
                 assertThat(ports.find()).isTrue();
                 try (Socket socket = new Socket(InetAddress.getLoopbackAddress(), Integer.parseInt(ports.group(2)))) {
                     socket.getOutputStream().write((ports.group(1) + "\n").getBytes(StandardCharsets.UTF_8));
-                    return;
                 } catch (IOException notListeningYet) {
                     // try again
                 }
