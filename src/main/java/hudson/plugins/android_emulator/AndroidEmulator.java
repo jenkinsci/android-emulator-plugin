@@ -702,18 +702,13 @@ public class AndroidEmulator extends BuildWrapper implements Serializable {
         if (logcatProcess == null) {
             return;
         }
-        if (logcatProcess.isAlive()) {
-            // This should have stopped when the emulator was,
-            // but if not attempt to kill the process manually.
-            // First, give it a final chance to finish cleanly.
-            Thread.sleep(3 * 1000);
-            if (logcatProcess.isAlive()) {
-                Utils.killProcess(logcatProcess, KILL_PROCESS_TIMEOUT_MS);
-            }
-        }
+        InterruptedException interruption = null;
         try {
-            logcatStream.close();
-        } catch (Exception ignore) {}
+            stopLogcat(logcatProcess, logcatStream, emu.launcher().getListener());
+            throwIfInterrupted();
+        } catch (InterruptedException e) {
+            interruption = e; // Keep the log of an aborted build too
+        }
 
         // Archive the logs
         if (logcatFile.length() != 0 && artifactManager != null && launcher != null && listener != null) {
@@ -723,7 +718,9 @@ public class AndroidEmulator extends BuildWrapper implements Serializable {
             artifactManager.archive(workspace, launcher, listener, artifacts);
         }
         logcatFile.delete();
-        throwIfInterrupted();
+        if (interruption != null) {
+            throw interruption;
+        }
     }
 
     /** Stops the emulator process, by force if it does not end by itself. */
@@ -749,6 +746,27 @@ public class AndroidEmulator extends BuildWrapper implements Serializable {
     private static void throwIfInterrupted() throws InterruptedException {
         if (Thread.interrupted()) {
             throw new InterruptedException();
+        }
+    }
+
+    /** Waits until the output of logcat is complete, and closes the file. */
+    static void stopLogcat(Proc process, OutputStream stream, TaskListener listener) throws IOException, InterruptedException {
+        try {
+            if (process.isAlive()) {
+                // This should have stopped when the emulator was,
+                // but if not attempt to kill the process manually.
+                // First, give it a final chance to finish cleanly.
+                Thread.sleep(3 * 1000);
+                if (process.isAlive()) {
+                    Utils.killProcess(process, KILL_PROCESS_TIMEOUT_MS);
+                }
+            }
+            // A process that has ended can still have output on its way to the file
+            process.joinWithTimeout(KILL_PROCESS_TIMEOUT_MS, TimeUnit.MILLISECONDS, listener);
+        } finally {
+            try {
+                stream.close();
+            } catch (IOException ignore) {}
         }
     }
 
