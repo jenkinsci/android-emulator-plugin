@@ -3,6 +3,7 @@ package hudson.plugins.android_emulator;
 import hudson.Util;
 import hudson.plugins.android_emulator.sdk.AndroidSdk;
 import hudson.plugins.android_emulator.util.Utils;
+import hudson.util.VersionNumber;
 
 import java.io.Serializable;
 import java.util.ArrayList;
@@ -63,8 +64,14 @@ public interface Constants {
      */
     static final String SDK_TOOLS_DEFAULT_BUILD_ID = "6609375";
 
-    static boolean isLatestVersion(AndroidSdk sdk) {
-        return sdk != null && sdk.hasCommandLineTools() && Constants.SDK_TOOLS_DEFAULT_VERSION.equals(sdk.getSdkToolsVersion());
+    /** Whether the tools of the SDK are at least as recent as the ones that the plugin installs. */
+    static boolean isRecentEnough(AndroidSdk sdk) {
+        if (sdk == null || !sdk.hasCommandLineTools()) {
+            return false;
+        }
+        final String version = sdk.getSdkToolsVersion();
+        return version == null
+                || !new VersionNumber(version).isOlderThan(new VersionNumber(SDK_TOOLS_DEFAULT_VERSION));
     }
 
     // From hudson.Util.VARIABLE

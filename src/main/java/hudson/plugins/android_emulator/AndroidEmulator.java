@@ -268,8 +268,8 @@ public class AndroidEmulator extends BuildWrapper implements Serializable {
             return null;
         }
 
-        // SDK Tools not found, or does not match expected download version, if we should manage SDK
-        if ((!sdkFound || !Constants.isLatestVersion(androidSdk)) && descriptor.shouldInstallSdk) {
+        // SDK Tools not found, or older than the version we download, if we should manage SDK
+        if ((!sdkFound || !Constants.isRecentEnough(androidSdk)) && descriptor.shouldInstallSdk) {
             // Ok, let's download and install the SDK Tools
             if (!sdkFound) {
                 log(logger, Messages.INSTALLING_SDK());
@@ -564,8 +564,10 @@ public class AndroidEmulator extends BuildWrapper implements Serializable {
                 if (!emuConfig.isNamedEmulator()) {
                     env.put(Constants.ENV_VAR_ANDROID_AVD_OS, emuConfig.getOsVersion().toString());
                     env.put(Constants.ENV_VAR_ANDROID_AVD_DENSITY, emuConfig.getScreenDensity().toString());
-                    env.put(Constants.ENV_VAR_ANDROID_AVD_RESOLUTION, emuConfig.getScreenResolution().toString());
-                    env.put(Constants.ENV_VAR_ANDROID_AVD_SKIN, emuConfig.getScreenResolution().getSkinName());
+                    if (emuConfig.getScreenResolution() != null) {
+                        env.put(Constants.ENV_VAR_ANDROID_AVD_RESOLUTION, emuConfig.getScreenResolution().toString());
+                        env.put(Constants.ENV_VAR_ANDROID_AVD_SKIN, emuConfig.getScreenResolution().getSkinName());
+                    }
                     env.put(Constants.ENV_VAR_ANDROID_AVD_LOCALE, emuConfig.getDeviceLocale());
                 }
                 if (androidSdk.hasKnownRoot()) {
@@ -660,18 +662,7 @@ public class AndroidEmulator extends BuildWrapper implements Serializable {
 
         // Clean up logging process
         if (logcatProcess != null) {
-            if (logcatProcess.isAlive()) {
-                // This should have stopped when the emulator was,
-                // but if not attempt to kill the process manually.
-                // First, give it a final chance to finish cleanly.
-                Thread.sleep(3 * 1000);
-                if (logcatProcess.isAlive()) {
-                    Utils.killProcess(logcatProcess, KILL_PROCESS_TIMEOUT_MS);
-                }
-            }
-            try {
-                logcatStream.close();
-            } catch (Exception ignore) {}
+            stopLogcat(logcatProcess, logcatStream, emu.launcher().getListener());
 
             // Archive the logs
             if (logcatFile.length() != 0 && artifactManager != null && launcher != null && listener != null) {
@@ -703,6 +694,24 @@ public class AndroidEmulator extends BuildWrapper implements Serializable {
                 log(emu.logger(), Messages.FAILED_TO_DELETE_AVD(ex.getLocalizedMessage()));
             }
         }
+    }
+
+    /** Waits until the output of logcat is complete, and closes the file. */
+    static void stopLogcat(Proc process, OutputStream stream, TaskListener listener) throws IOException, InterruptedException {
+        if (process.isAlive()) {
+            // This should have stopped when the emulator was,
+            // but if not attempt to kill the process manually.
+            // First, give it a final chance to finish cleanly.
+            Thread.sleep(3 * 1000);
+            if (process.isAlive()) {
+                Utils.killProcess(process, KILL_PROCESS_TIMEOUT_MS);
+            }
+        }
+        // A process that has ended can still have output on its way to the file
+        process.joinWithTimeout(KILL_PROCESS_TIMEOUT_MS, TimeUnit.MILLISECONDS, listener);
+        try {
+            stream.close();
+        } catch (IOException ignore) {}
     }
 
     /**
@@ -1056,7 +1065,7 @@ public class AndroidEmulator extends BuildWrapper implements Serializable {
         private ValidationResult doCheckScreenResolution(String resolution, String density,
                 String osVersion, boolean allowVariables) {
             if (resolution == null || resolution.equals("")) {
-                return ValidationResult.error(Messages.SCREEN_RESOLUTION_REQUIRED());
+                return ValidationResult.ok(); // The device decides
             }
             String regex = Constants.REGEX_SCREEN_RESOLUTION_FULL;
             if (allowVariables) {

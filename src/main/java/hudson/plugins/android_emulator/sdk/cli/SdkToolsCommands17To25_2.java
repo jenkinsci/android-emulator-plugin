@@ -77,8 +77,10 @@ public class SdkToolsCommands17To25_2 extends SdkToolsCommandsCurrentBase implem
 
         // screen resolution not supported at creation time in Android Emulator 2.0
         // will be added as skin on emulator start
-        args.append(" -s ");
-        args.append(screenResolutionSkinName);
+        if (screenResolutionSkinName != null) {
+            args.append(" -s ");
+            args.append(screenResolutionSkinName);
+        }
 
         args.append(" -n ");
         args.append(avdName);

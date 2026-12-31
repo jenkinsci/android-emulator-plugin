@@ -227,7 +227,7 @@ class SdkCommandsTest {
         assertEquals(Tool.ANDROID_LEGACY, createAvdWithSnapshotCmdV04.getTool());
 
         assertEquals("create avd -f -a -d 4 -n test25 -k \"system-images;android-24;google_apis;x86_64\" --tag google_apis", createAvdWithSnapshotCmdV25_3.getArgs());
-        assertEquals("create avd -f -a -s null -n test25 -t android-23", createAvdWithSnapshotCmdV25.getArgs());
+        assertEquals("create avd -f -a -n test25 -t android-23", createAvdWithSnapshotCmdV25.getArgs());
         assertEquals("create avd -f -a -s 1x1 -n test17 -t android-23", createAvdWithSnapshotCmdV17.getArgs());
         assertEquals("create avd -f -a -s test -n test04 -t android-23", createAvdWithSnapshotCmdV04.getArgs());
 
@@ -250,7 +250,7 @@ class SdkCommandsTest {
         assertEquals(Tool.ANDROID_LEGACY, createAvdWithSdCardCmdV04.getTool());
 
         assertEquals("create avd -f -c 100M -d 4 -n test25 -k \"system-images;android-24;default;x86_64\"", createAvdWithSdCardCmdV25_3.getArgs());
-        assertEquals("create avd -f -c 100M -s null -n test25 -t android-23 --tag test", createAvdWithSdCardCmdV25.getArgs());
+        assertEquals("create avd -f -c 100M -n test25 -t android-23 --tag test", createAvdWithSdCardCmdV25.getArgs());
         assertEquals("create avd -f -a -c 1G -s 1x1 -n test17 -t android-23", createAvdWithSdCardCmdV17.getArgs());
         assertEquals("create avd -f -c 200M -s test -n test04 -t android-23 --tag default", createAvdWithSdCardCmdV04.getArgs());
 
