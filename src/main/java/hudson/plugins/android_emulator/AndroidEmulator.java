@@ -639,19 +639,13 @@ public class AndroidEmulator extends BuildWrapper implements Serializable {
 
         // Stop emulator process
         log(emu.logger(), Messages.STOPPING_EMULATOR());
-        emu.sendCommand("kill");
-
-        // The result of the command doesn't tell whether the process has ended, so check that.
-        // If it is still there after a few seconds, kill it, and force it if it ignores that too.
-        if (!emu.waitForExit(KILL_PROCESS_TIMEOUT_MS)) {
-            Utils.killProcess(emu.process(), KILL_PROCESS_TIMEOUT_MS);
-            if (emu.process().isAlive()) {
-                log(emu.logger(), Messages.FORCING_EMULATOR_TO_STOP());
-                emu.killForcibly();
-                if (!emu.waitForExit(KILL_PROCESS_TIMEOUT_MS)) {
-                    log(emu.logger(), Messages.EMULATOR_SHUTDOWN_FAILED());
-                }
-            }
+        InterruptedException interruption = null;
+        try {
+            stopEmulator(emu);
+        } catch (InterruptedException e) {
+            // The build was aborted while we waited: don't wait any longer, but do clean up the rest
+            interruption = e;
+            emu.killForcibly();
         }
 
         // Clean up logging process
@@ -697,6 +691,28 @@ public class AndroidEmulator extends BuildWrapper implements Serializable {
                 channel.call(deletionTask);
             } catch (Exception ex) {
                 log(emu.logger(), Messages.FAILED_TO_DELETE_AVD(ex.getLocalizedMessage()));
+            }
+        }
+
+        if (interruption != null) {
+            throw interruption;
+        }
+    }
+
+    /** Stops the emulator process, by force if it does not end by itself. */
+    private static void stopEmulator(AndroidEmulatorContext emu) throws IOException, InterruptedException {
+        emu.sendCommand("kill");
+
+        // The result of the command doesn't tell whether the process has ended, so check that.
+        // If it is still there after a few seconds, kill it, and force it if it ignores that too.
+        if (!emu.waitForExit(KILL_PROCESS_TIMEOUT_MS)) {
+            Utils.killProcess(emu.process(), KILL_PROCESS_TIMEOUT_MS);
+            if (emu.process().isAlive()) {
+                log(emu.logger(), Messages.FORCING_EMULATOR_TO_STOP());
+                emu.killForcibly();
+                if (!emu.waitForExit(KILL_PROCESS_TIMEOUT_MS)) {
+                    log(emu.logger(), Messages.EMULATOR_SHUTDOWN_FAILED());
+                }
             }
         }
     }

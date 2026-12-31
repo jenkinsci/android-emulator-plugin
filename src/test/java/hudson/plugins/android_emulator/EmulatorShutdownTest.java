@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assumptions.assumeTrue;
 import hudson.model.FreeStyleBuild;
 import hudson.model.FreeStyleProject;
 import hudson.model.Node;
+import hudson.model.Result;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -91,16 +92,34 @@ class EmulatorShutdownTest {
         j.assertLogNotContains("Failed to shut down emulator", build);
     }
 
+    @Test
+    void abortWhileStoppingStillCleansUp() throws Exception {
+        script("emulator/emulator", "trap '' TERM", "echo $$ >> '" + pids + "'", LOOP);
+
+        FreeStyleBuild build = createEmulatorJob(j.jenkins).scheduleBuild2(0).waitForStart();
+        j.waitForMessage("Stopping Android emulator", build);
+        build.getExecutor().interrupt();
+        j.waitForCompletion(build);
+
+        j.assertBuildStatus(Result.ABORTED, build);
+        assertNoProcessLeft(1);
+        j.assertLogContains("adb kill-server", build);
+    }
+
     private FreeStyleBuild runEmulatorJob(Node node) throws Exception {
+        FreeStyleBuild build = createEmulatorJob(node).scheduleBuild2(0).get(90, TimeUnit.SECONDS);
+        j.assertLogContains("Stopping Android emulator", build);
+        return build;
+    }
+
+    private FreeStyleProject createEmulatorJob(Node node) throws Exception {
         FreeStyleProject project = j.createFreeStyleProject();
         project.setAssignedNode(node);
         AndroidEmulator emulator = new AndroidEmulator(null, "5.0", "160", "WVGA", null, null,
                 null, false, false, false, false, 0, 0, null, "x86", null, null, null);
         emulator.setAdbTimeout(1); // The stub never reports that it has started
         project.getBuildWrappersList().add(emulator);
-        FreeStyleBuild build = project.scheduleBuild2(0).get(90, TimeUnit.SECONDS);
-        j.assertLogContains("Stopping Android emulator", build);
-        return build;
+        return project;
     }
 
     private void assertNoProcessLeft(int expectedProcesses) throws Exception {
