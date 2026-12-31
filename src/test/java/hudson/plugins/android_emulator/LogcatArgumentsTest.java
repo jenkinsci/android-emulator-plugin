@@ -102,11 +102,11 @@ class LogcatArgumentsTest {
                 + "mkdir -p \"$avd\" && : > \"$avd/config.ini\"\n");
         script("emulator/emulator", "echo \"$@\" > '" + sdk + "/args.tmp' && mv '" + sdk + "/args.tmp' '" + sdk
                 + "/args'\nexec sleep 60\n");
-        script("platform-tools/adb", "case \"$*\" in\n"
+        script("platform-tools/adb", "args=\"$*\"\ncase \"$args\" in\n"
                 + "*bootanim*|*bootcomplete*) echo stopped;;\n"
                 + "*'logcat -c') ;;\n"
-                + "*keyevent*) sleep 1 && echo \"${*##* }\" >> '" + sdk + "/keys';;\n"
-                + "*logcat*) echo \"arguments: ${*#*logcat }\";;\n"
+                + "*keyevent*) sleep 1 && echo \"${args##* }\" >> '" + sdk + "/keys';;\n"
+                + "*logcat*) echo \"arguments: ${args#*logcat }\";;\n"
                 + "esac\n");
         AndroidEmulator.DescriptorImpl descriptor =
                 j.jenkins.getDescriptorByType(AndroidEmulator.DescriptorImpl.class);
