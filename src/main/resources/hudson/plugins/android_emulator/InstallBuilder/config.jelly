@@ -18,4 +18,8 @@
           checked="${h.defaultToTrue(instance.shouldFailBuildOnFailure())}" />
     </f:entry>
 
+    <f:entry title="${%Timeout}" field="installTimeout" description="${%Wait this many seconds for the installation to finish}">
+        <f:number min="1" default="120" />
+    </f:entry>
+
 </j:jelly>

@@ -68,6 +68,9 @@ public class AndroidEmulator extends BuildWrapper implements Serializable {
     /** Duration by which the emulator should start being available via adb. */
     private static final int ADB_CONNECT_TIMEOUT= 60;
 
+    /** What to pass to logcat, unless the job says otherwise. */
+    private static final String DEFAULT_LOGCAT_ARGUMENTS = "-v time";
+
     /** Duration by which emulator booting should normally complete. */
     private static final int BOOT_COMPLETE_TIMEOUT_MS = 360 * 1000;
 
@@ -102,6 +105,7 @@ public class AndroidEmulator extends BuildWrapper implements Serializable {
     @Exported public final String commandLineOptions;
     @Exported public final String executable;
     private int adbTimeout;
+    private String logcatArguments;
 
 
     @DataBoundConstructor
@@ -326,8 +330,9 @@ public class AndroidEmulator extends BuildWrapper implements Serializable {
             return null;
         }
 
-        // Update emulator configuration with desired hardware properties
-        if (!emuConfig.isNamedEmulator() && hardwareProperties.length != 0) {
+        // Update emulator configuration with desired hardware properties.
+        // This is also needed without any, to undo those of an earlier build
+        if (!emuConfig.isNamedEmulator()) {
             Callable<Void, IOException> task = emuConfig.getEmulatorConfigTask(hardwareProperties, listener);
             channel.call(task);
         }
@@ -344,6 +349,8 @@ public class AndroidEmulator extends BuildWrapper implements Serializable {
         }
 
         final AndroidEmulatorContext emu = new AndroidEmulatorContext(build, launcher, listener, androidSdk);
+        // An existing AVD may be in a folder that the user has set, but one we created is not
+        emu.setAvdInSdkHome(!emuConfig.isNamedEmulator());
 
         // We manually start the adb-server so that later commands will not have to start it,
         // allowing them to complete faster.
@@ -468,8 +475,10 @@ public class AndroidEmulator extends BuildWrapper implements Serializable {
         final ArtifactManager artifactManager = build.getArtifactManager();
         final FilePath logcatFile = workspace.createTextTempFile("logcat_", ".log", "", false);
         final OutputStream logcatStream = logcatFile.write();
-        final SdkCliCommand adbSetLogCatFormatCmd = adbShellCmds.getSetLogCatFormatToTimeCommand(emu.serial());
-        final Proc logWriter = emu.getToolProcStarter(adbSetLogCatFormatCmd)
+        final String expandedArguments = Util.fixEmptyAndTrim(Utils.expandVariables(build, listener, getLogcatArguments()));
+        final SdkCliCommand logcatCmd = adbShellCmds.getLogcatCommand(emu.serial(),
+                expandedArguments == null ? DEFAULT_LOGCAT_ARGUMENTS : expandedArguments);
+        final Proc logWriter = emu.getToolProcStarter(logcatCmd)
                 .stdout(logcatStream).stderr(new NullStream()).start();
 
         // Unlock emulator by pressing the Menu key once, if required.
@@ -816,6 +825,15 @@ public class AndroidEmulator extends BuildWrapper implements Serializable {
         this.adbTimeout = adbTimeout;
     }
 
+    public String getLogcatArguments() {
+        return logcatArguments == null ? DEFAULT_LOGCAT_ARGUMENTS : logcatArguments;
+    }
+
+    @DataBoundSetter
+    public void setLogcatArguments(String logcatArguments) {
+        this.logcatArguments = Util.fixEmptyAndTrim(logcatArguments);
+    }
+
     /**
      * Migrate old data.
      *
@@ -928,6 +946,7 @@ public class AndroidEmulator extends BuildWrapper implements Serializable {
                     showWindow, useSnapshots, deleteAfterBuild, startupDelay, startupTimeout, commandLineOptions,
                     targetAbi, deviceDefinition, executable, avdNameSuffix);
             androidEmulator.setAdbTimeout(adbTimeout);
+            androidEmulator.setLogcatArguments(formData.optString("logcatArguments"));
             return androidEmulator;
         }
 

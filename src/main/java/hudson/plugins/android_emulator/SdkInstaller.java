@@ -31,11 +31,13 @@ import hudson.FilePath;
 import hudson.Launcher;
 import hudson.Launcher.ProcStarter;
 import hudson.Proc;
+import hudson.ProxyConfiguration;
 import hudson.model.BuildListener;
 import hudson.model.Computer;
 import hudson.model.Node;
 import hudson.plugins.android_emulator.SdkInstaller.AndroidInstaller.SdkUnavailableException;
 import hudson.plugins.android_emulator.sdk.AndroidSdk;
+import hudson.plugins.android_emulator.sdk.Tool;
 import hudson.plugins.android_emulator.sdk.cli.SdkCliCommand;
 import hudson.plugins.android_emulator.sdk.cli.SdkCliCommandFactory;
 import hudson.plugins.android_emulator.sdk.cli.SdkToolsCommands;
@@ -46,9 +48,13 @@ import hudson.remoting.Callable;
 import hudson.remoting.VirtualChannel;
 import hudson.util.ArgumentListBuilder;
 import jenkins.MasterToSlaveFileCallable;
+import jenkins.model.Jenkins;
 import jenkins.security.MasterToSlaveCallable;
 
 public class SdkInstaller {
+
+    /** Host from which the SDK tools download. */
+    private static final String SDK_REPOSITORY_HOST = "dl.google.com";
 
     /** Filename to write some metadata to about our automated installation. */
     private static final String SDK_INFO_FILENAME = ".jenkins-install-info";
@@ -156,8 +162,8 @@ public class SdkInstaller {
     private static String getBuildToolsPackageName(PrintStream logger, EnvVars buildEnv, Launcher launcher, AndroidSdk sdk)
     throws IOException, InterruptedException {
         ByteArrayOutputStream output = new ByteArrayOutputStream();
-        final SdkCliCommand sdkListComponentsCmd = SdkCliCommandFactory.getCommandsForSdk(sdk)
-                .getListSdkComponentsCommand();
+        final SdkCliCommand sdkListComponentsCmd = withProxy(SdkCliCommandFactory.getCommandsForSdk(sdk)
+                .getListSdkComponentsCommand());
         Utils.runAndroidTool(launcher, buildEnv, output, logger, sdk, sdkListComponentsCmd, null);
         return Utils.getPatternWithHighestSuffixedVersionNumberInMultiLineInput(output.toString(), "build-tools");
     }
@@ -214,12 +220,10 @@ public class SdkInstaller {
     @SuppressFBWarnings("DM_DEFAULT_ENCODING")
     private static void installComponent(PrintStream logger, EnvVars buildEnv, Launcher launcher, AndroidSdk sdk,
             final List<String> components) throws IOException, InterruptedException {
-        String proxySettings = getProxySettings();
-
         // Build the command to install the given component(s)
         log(logger, Messages.INSTALLING_SDK_COMPONENTS(String.join(",", components)));
-        final SdkCliCommand sdkInstallAndUpdateCmd = SdkCliCommandFactory.getCommandsForSdk(sdk)
-                .getSdkInstallAndUpdateCommand(proxySettings, components);
+        final SdkCliCommand sdkInstallAndUpdateCmd = withProxy(SdkCliCommandFactory.getCommandsForSdk(sdk)
+                .getSdkInstallAndUpdateCommand(components));
         ArgumentListBuilder cmd = Utils.getToolCommand(sdk, launcher.isUnix(), sdkInstallAndUpdateCmd);
         ProcStarter procStarter = launcher.launch().stderr(logger).readStdout().writeStdin().cmds(cmd);
 
@@ -364,7 +368,7 @@ public class SdkInstaller {
             final ByteArrayOutputStream systemImagesList = new ByteArrayOutputStream();
             final SdkToolsCommands sdkToolsCommand = SdkCliCommandFactory.getCommandsForSdk(sdk);
 
-            final SdkCliCommand sdkListSystemImages = sdkToolsCommand.getListSystemImagesCommand();
+            final SdkCliCommand sdkListSystemImages = withProxy(sdkToolsCommand.getListSystemImagesCommand());
             Utils.runAndroidTool(launcher, buildEnv, systemImagesList, logger, sdk, sdkListSystemImages, null);
             final boolean isAbiImageInstalled = sdkToolsCommand.isImageForPlatformAndABIInstalled(
                     systemImagesList.toString(), platform, abi);
@@ -490,10 +494,27 @@ public class SdkInstaller {
         return semaphore;
     }
 
-    private static String getProxySettings() {
-        // TODO: This needs to run on the remote node and fetch System.getprop("http[s].proxyHost")
-        // TODO: Or can/should we integrate with the built-in proxy support (if it's available)
-        return "";
+    /**
+     * Adds the proxy of Jenkins to a command that connects to the Android SDK repository.
+     * The SDK tools do not support proxies that need a user name and password.
+     */
+    private static SdkCliCommand withProxy(SdkCliCommand command) {
+        final ProxyConfiguration proxy = Jenkins.get().getProxy();
+        if (proxy == null || proxy.getNoProxyHostPatterns().stream()
+                .anyMatch(pattern -> pattern.matcher(SDK_REPOSITORY_HOST).matches())) {
+            return command;
+        }
+
+        final String args = command.getArgs();
+        if (command.getTool() == Tool.SDKMANAGER) {
+            return new SdkCliCommand(command.getTool(), String.format("--proxy=http --proxy_host=%s --proxy_port=%d %s",
+                    proxy.getName(), proxy.getPort(), args));
+        }
+        if (args.startsWith("update sdk") || args.startsWith("list sdk")) {
+            return new SdkCliCommand(command.getTool(), String.format("%s --proxy-host %s --proxy-port %d",
+                    args, proxy.getName(), proxy.getPort()));
+        }
+        return command;
     }
 
     /**
