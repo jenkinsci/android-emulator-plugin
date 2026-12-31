@@ -92,12 +92,6 @@ public abstract class AbstractBuilder extends Builder {
                 log(logger, Messages.SDK_INSTALLATION_FAILED(), e);
                 return null;
             }
-
-            // Check whether anything went wrong
-            if (androidSdk == null) {
-                log(logger, Messages.SDK_INSTALLATION_FAILED());
-                return null;
-            }
         }
 
         // Export environment variables

@@ -18,16 +18,19 @@ import hudson.plugins.android_emulator.util.Utils;
 import hudson.tasks.Builder;
 import net.sf.json.JSONObject;
 import org.kohsuke.stapler.DataBoundConstructor;
+import org.kohsuke.stapler.DataBoundSetter;
 import org.kohsuke.stapler.StaplerRequest;
 import org.kohsuke.stapler.export.Exported;
 
 import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 
 import java.io.IOException;
+import java.io.InputStream;
 import java.io.OutputStream;
 import java.io.PrintStream;
 import java.io.Serializable;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 import java.util.Random;
@@ -40,6 +43,12 @@ public class MonkeyBuilder extends AbstractBuilder {
 
     /** File to write monkey results to if none specified. */
     private static final String DEFAULT_OUTPUT_FILENAME = "monkey.txt";
+
+    /** How long to wait for a screenshot. */
+    private static final long SCREENSHOT_TIMEOUT_MS = 30 * 1000L;
+
+    /** First bytes of every PNG file. */
+    private static final byte[] PNG_SIGNATURE = {(byte) 0x89, 'P', 'N', 'G', '\r', '\n', 0x1a, '\n'};
 
     /** Random if string radom is used as seed */
     private static Random random;
@@ -72,6 +81,9 @@ public class MonkeyBuilder extends AbstractBuilder {
     @Exported
     public final String extraParameters;
 
+    /** Whether to take a screenshot if the monkey does not finish. */
+    private boolean screenshotOnFailure;
+
     @DataBoundConstructor
     public MonkeyBuilder(String filename, String packageId, Integer eventCount, Integer throttleMs, String seed,
             String categories, String extraParameters) {
@@ -82,6 +94,16 @@ public class MonkeyBuilder extends AbstractBuilder {
         this.seed = fixEmptyAndTrim(seed) == null ? null : seed.trim().toLowerCase(Locale.ROOT);
         this.categories = fixEmptyAndTrim(categories);
         this.extraParameters = fixEmptyAndTrim(extraParameters);
+    }
+
+    @Exported
+    public boolean isScreenshotOnFailure() {
+        return screenshotOnFailure;
+    }
+
+    @DataBoundSetter
+    public void setScreenshotOnFailure(boolean screenshotOnFailure) {
+        this.screenshotOnFailure = screenshotOnFailure;
     }
 
     @Override
@@ -136,7 +158,44 @@ public class MonkeyBuilder extends AbstractBuilder {
             }
         }
 
+        if (screenshotOnFailure
+                && !MonkeyRecorder.hasMonkeyFinished(workspace.child(outputFile).readToString())) {
+            takeScreenshot(build, launcher, listener, androidSdk, deviceIdentifier,
+                    workspace.child(getScreenshotFilename(outputFile)));
+        }
+
         return true;
+    }
+
+    /** Saves what is on the screen. Only logs a problem, because it must not hide the result of the monkey. */
+    private static void takeScreenshot(AbstractBuild<?, ?> build, Launcher launcher, BuildListener listener,
+            AndroidSdk androidSdk, String deviceIdentifier, FilePath screenshot)
+            throws IOException, InterruptedException {
+        final PrintStream logger = listener.getLogger();
+        final SdkCliCommand command = SdkCliCommandFactory.getAdbShellCommandForAPILevel(0)
+                .getScreenshotCommand(deviceIdentifier);
+        try (OutputStream output = screenshot.write()) {
+            Utils.runAndroidTool(launcher, build.getEnvironment(TaskListener.NULL), output, logger,
+                    androidSdk, command, null, SCREENSHOT_TIMEOUT_MS);
+        }
+        if (isPng(screenshot)) {
+            log(logger, Messages.MONKEY_SCREENSHOT_SAVED(screenshot));
+        } else {
+            screenshot.delete();
+            log(logger, Messages.MONKEY_SCREENSHOT_FAILED());
+        }
+    }
+
+    /** Old devices write an error message to standard output instead of a picture. */
+    private static boolean isPng(FilePath file) throws IOException, InterruptedException {
+        try (InputStream input = file.read()) {
+            return Arrays.equals(input.readNBytes(PNG_SIGNATURE.length), PNG_SIGNATURE);
+        }
+    }
+
+    /** Puts the screenshot next to the output, for example {@code out/monkey.png} for {@code out/monkey.txt}. */
+    static String getScreenshotFilename(String outputFile) {
+        return outputFile.replaceFirst("\\.[^./\\\\]*$", "") + ".png";
     }
 
     /**

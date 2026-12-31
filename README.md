@@ -77,7 +77,8 @@ configuration page.
 To use your own SDK, first untick "Automatically install Android
 components when required" on the main Jenkins configuration page. It is
 ticked by default, and the plugin then installs and uses its own SDK
-unless the one it finds is Command-Line Tools 2.1.
+unless the one it finds has Command-Line Tools 2.1 or later. It also adds
+missing components, such as system images, to the SDK that it uses.
 
 On the Jenkins agent, use Android Studio's **SDK Manager** or the
 [`sdkmanager`](https://developer.android.com/tools/sdkmanager) command
@@ -92,21 +93,15 @@ the account that runs the agent so it can access the same virtual devices.
   use Android Studio's Device Manager or
   [`avdmanager`](https://developer.android.com/tools/avdmanager).
 
-**Check the SDK layout.** For a non-legacy SDK, the plugin checks for
-`emulator/`, `platform-tools/`, `tools/` and `tools/bin/` under the SDK
-root. It looks for `sdkmanager` and `avdmanager` in `cmdline-tools/bin/`.
-If Android Studio installed them under `cmdline-tools/latest/bin/`,
-that path alone won't work. Make the package's `bin/` and `lib/`
-available directly under `cmdline-tools/` on the agent.
+**Check the SDK layout.** The plugin looks for `emulator/`,
+`platform-tools/` and the Command-Line Tools under the SDK root. It uses
+the tools in `cmdline-tools/latest/bin/`, where Android Studio and
+`sdkmanager` install them, then `cmdline-tools/bin/`, then `tools/bin/`.
+A directory with a version number, such as `cmdline-tools/16.0/`, is not
+found: install the `cmdline-tools;latest` package instead.
 
-If the SDK lacks `tools/` and `tools/bin/`, create both directories.
-During discovery the plugin also reads `tools/source.properties` for
-`Pkg.Revision` and `Pkg.Path`. If that file is missing, copy the installed
-Command-Line Tools package's `source.properties` into `tools/`, and copy
-it again when you upgrade the package. Do the same if your SDK has the
-layout above but the file still comes from SDK Tools older than 25.3.
-Otherwise the plugin looks for the emulator in `tools/` instead of
-`emulator/`. If your SDK still uses that old layout, keep its file.
+If the SDK also has SDK Tools older than 25.3 in `tools/`, the plugin
+uses those only when there is no `emulator/` directory.
 
 **Check the AVD home.** For a named device, verify that the agent can
 read `.android/avd/<name>.avd/config.ini` under the home directory the
@@ -233,6 +228,10 @@ use a custom OS image, screen density, resolution or locale.
 Screen resolutions can be entered either using the named values, or as a
 "width times height" dimension, e.g. `480x800`.
 
+If you leave the screen resolution empty, the emulator gets the screen size
+of the device definition. Without a device definition either, the Android
+SDK decides, which gives a small screen (320x640 with Android 14).
+
 You can specify multiple hardware properties such as the heap size for
 each Android app, or whether the device has a GPS by clicking the button
 "Add custom hardware property" and entering the values. See the inline
@@ -301,6 +300,14 @@ sense](http://developer.android.com/guide/practices/screens_support.html#range):
 Note that each variable refers to one of the matrix axes, *not* an
 Android Emulator plugin property.
 
+The emulator can't start from a path with a comma, and `${JOB_NAME}` has
+commas in a matrix job (`my-job/density=160,os=5.0`). If you keep the
+emulators in the workspace and the path of the workspace has a comma, the
+plugin starts the emulator through a link in the `android-emulator-homes`
+folder of the agent. It can't do that on Windows. There, use
+`${SHORT_COMBINATION}` as the "Child Directory" of the custom workspace to
+get a short folder name for each combination.
+
 ### Pipeline
 
 First, add an Android SDK under *Manage Jenkins » Tools*, in the "Android
@@ -328,7 +335,7 @@ pipeline {
                         adb(
                             emulatorTool: 'android-sdk',
                             homeLocationStrategy: workspace(),
-                            arguments: '-s emulator-5554 wait-for-device'
+                            arguments: 'wait-for-device'
                         )
                     }
                 }
@@ -363,17 +370,19 @@ Before you use these steps, note that:
     zone. Put double quotes around a value that contains spaces.
 -   `wait-for-device` returns when `adb` can reach the emulator, which can
     be before Android has finished booting.
--   Ports are fixed, so run only one `androidEmulator` at a time on each
-    machine. The emulator is always `emulator-5554`. Pass it to `adb` with
-    `-s`, in case another device is connected.
+-   Several `androidEmulator` steps can run at the same time on one machine.
+    Each one gets free ports, and needs its own `avdName`. Inside the block,
+    `ANDROID_SERIAL` is the serial of its emulator, for example
+    `emulator-5554`. `adb` uses that variable by itself.
 -   The emulator always runs without a window. It is not stopped at the end
     of the `androidEmulator` block, but when the build leaves the agent.
 -   `screenDensity` and `screenResolution` are required, but are not applied
     to the emulator yet. The same goes for `sdCardSize`, `deviceDefinition`
     and `hardwareProperties`, which are optional.
--   The variables listed under [Environment](#environment), such as
-    `ANDROID_SERIAL`, are only set in Freestyle jobs. In a Pipeline, use
-    `ANDROID_SDK_ROOT` to find the SDK.
+-   Of the variables listed under [Environment](#environment), the block has
+    `ANDROID_SERIAL`, `ANDROID_AVD_DEVICE`, `ANDROID_AVD_NAME`,
+    `ANDROID_AVD_USER_PORT` and `ANDROID_AVD_ADB_PORT`. The others are only
+    set in Freestyle jobs. Use `ANDROID_SDK_ROOT` to find the SDK.
 
 ## Build execution
 
@@ -392,7 +401,7 @@ environment relating to the emulator in use:
 | `ANDROID_AVD_LOCALE`      | `en_GB`                           | Locale of the AVD                                                                         |
 | `ANDROID_AVD_OS`          | `2.1`                             | OS version of the running AVD                                                             |
 | `ANDROID_AVD_DENSITY`     | `160`                             | Screen density in dpi of the AVD                                                          |
-| `ANDROID_AVD_RESOLUTION`  | `HVGA`                            | Screen resolution, named or dimension, of the AVD                                         |
+| `ANDROID_AVD_RESOLUTION`  | `HVGA`                            | Screen resolution, named or dimension, of the AVD. Not set if the job does not set one    |
 | `ANDROID_AVD_SKIN`        | `HVGA`                            | Skin being used by the AVD, e.g. `WQVGA432` or `480x800`                                  |
 | `ANDROID_ADB_SERVER_PORT` | `51292`                           | Port that the AVD server for this build is running on (random for each build)             |
 | `ANDROID_TMP_LOGCAT_FILE` | `/var/tmp/logcat_943239.log`      | Temporary file to which logcat output is written during the build (random for each build) |
@@ -549,6 +558,11 @@ Don't forget to archive this file by using "Archive the artifacts"
 option under "Post-build Actions" if you want to keep the monkey output
 for future reference!
 
+To see what was on the screen when the monkey stopped early, for example
+because the app crashed, tick "Screenshot on failure" under "Advanced".
+The screenshot is saved next to the output, as "`monkey.png`", so archive
+that file too. This needs Android 5.0 or later.
+
 ![](docs/images/android_monkey-run.png)
 
 #### Parsing `monkey` output
@@ -646,6 +660,18 @@ services from starting UIs for security reasons.
 If you really need to see the emulator UI, you can either run Jenkins
 not as a service, or add an agent node to Jenkins (e.g. launch agent via
 JNLP on the same machine) which will bypass this isolation.
+
+### Gradle says "No connected devices!"
+
+Each build uses its own port for the ADB server, which Gradle reads from
+`ANDROID_ADB_SERVER_PORT`. A Gradle daemon that is still running from an
+earlier build keeps using the port of that build, so it can't find the
+emulator of the current one. Run Gradle without the daemon for the tasks
+that need the emulator:
+
+```
+./gradlew --no-daemon connectedAndroidTest
+```
 
 ### Unexpected timeouts or hanging during build
 

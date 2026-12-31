@@ -70,9 +70,17 @@ public class AdbShellCommandsCurrentBase implements AdbShellCommands {
     public SdkCliCommand getMonkeyInputCommand(final String deviceSerial,
             final long seedValue, final int throttleMs,
             final String extraArgs, final int eventCount) {
-        final String command = String.format("monkey -v -v -s %d --throttle %d %s %d", seedValue,
+        // The shell of the device handles the redirection. Recent versions of Android report crashes on stderr
+        final String command = String.format("monkey -v -v -s %d --throttle %d %s %d 2>&1", seedValue,
                 throttleMs, extraArgs, eventCount);
         return getAdbShellCommand(deviceSerial, command);
+    }
+
+    @Override
+    public SdkCliCommand getScreenshotCommand(final String deviceSerial) {
+        // Unlike 'shell', 'exec-out' does not change line endings, which would damage the picture
+        final String serial = deviceSerial == null || deviceSerial.isEmpty() ? "" : "-s " + deviceSerial + " ";
+        return new SdkCliCommand(Tool.ADB, serial + "exec-out screencap -p");
     }
 
     /**

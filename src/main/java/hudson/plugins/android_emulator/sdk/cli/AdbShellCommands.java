@@ -36,4 +36,7 @@ public interface AdbShellCommands {
     SdkCliCommand getMonkeyInputCommand(final String deviceSerial,
             final long seedValue, final int throttleMs,
             final String extraArgs, final int eventCount);
+
+    /** Writes a picture of the screen, in PNG format, to standard output. Needs Android 5.0 or later. */
+    SdkCliCommand getScreenshotCommand(final String deviceSerial);
 }

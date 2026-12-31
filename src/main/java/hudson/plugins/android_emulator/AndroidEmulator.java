@@ -22,6 +22,7 @@ import hudson.plugins.android_emulator.sdk.Tool;
 import hudson.plugins.android_emulator.sdk.cli.AdbShellCommands;
 import hudson.plugins.android_emulator.sdk.cli.SdkCliCommand;
 import hudson.plugins.android_emulator.sdk.cli.SdkCliCommandFactory;
+import hudson.plugins.android_emulator.util.CommaFreeHome;
 import hudson.plugins.android_emulator.util.Utils;
 import hudson.plugins.android_emulator.util.ValidationResult;
 import hudson.remoting.Callable;
@@ -36,6 +37,7 @@ import jenkins.model.ArtifactManager;
 import jenkins.model.Jenkins;
 import net.sf.json.JSONObject;
 
+import org.apache.commons.lang3.StringUtils;
 import org.kohsuke.stapler.DataBoundConstructor;
 import org.kohsuke.stapler.DataBoundSetter;
 import org.kohsuke.stapler.QueryParameter;
@@ -104,7 +106,7 @@ public class AndroidEmulator extends BuildWrapper implements Serializable {
     @Exported public final int startupTimeout;
     @Exported public final String commandLineOptions;
     @Exported public final String executable;
-    private int adbTimeout;
+    private int adbTimeout = ADB_CONNECT_TIMEOUT;
     private String logcatArguments;
 
 
@@ -239,9 +241,14 @@ public class AndroidEmulator extends BuildWrapper implements Serializable {
         // Build emulator config, ensuring that variables expand to valid SDK values
         EmulatorConfig emuConfig;
         boolean shouldKeepInWorkspace = descriptor.shouldKeepInWorkspace && Util.fixEmptyAndTrim(avdName) == null;
-        final String androidSdkHome = (envVars != null && shouldKeepInWorkspace 
+        String sdkHome = (envVars != null && shouldKeepInWorkspace 
                 ? envVars.get(Constants.ENV_VAR_JENKINS_WORKSPACE)
                 : envVars.containsKey(Constants.ENV_VAR_ANDROID_SDK_HOME) ? envVars.get(Constants.ENV_VAR_ANDROID_SDK_HOME) : System.getProperty("user.home"));
+        if (Util.fixEmptyAndTrim(avdName) == null) {
+            // An existing AVD stays where the user has put it, but one we create can use a link
+            sdkHome = CommaFreeHome.of(new FilePath(launcher.getChannel(), sdkHome)).getRemote();
+        }
+        final String androidSdkHome = sdkHome;
         try {
             emuConfig = EmulatorConfig.create(avdName, osVersion, screenDensity,
                 screenResolution, deviceLocale, sdCardSize, wipeData, showWindow, useSnapshots,
@@ -268,8 +275,8 @@ public class AndroidEmulator extends BuildWrapper implements Serializable {
             return null;
         }
 
-        // SDK Tools not found, or does not match expected download version, if we should manage SDK
-        if ((!sdkFound || !Constants.isLatestVersion(androidSdk)) && descriptor.shouldInstallSdk) {
+        // SDK Tools not found, or older than the version we download, if we should manage SDK
+        if ((!sdkFound || !Constants.isRecentEnough(androidSdk)) && descriptor.shouldInstallSdk) {
             // Ok, let's download and install the SDK Tools
             if (!sdkFound) {
                 log(logger, Messages.INSTALLING_SDK());
@@ -390,6 +397,9 @@ public class AndroidEmulator extends BuildWrapper implements Serializable {
         final EnvVars additionalEnvVars = Utils.getEnvironmentVarsFromEmulatorArgs(emulatorArgs);
 
         // Start emulator process
+        if (StringUtils.contains(androidSdk.getSdkHome(), ',')) {
+            log(logger, Messages.EMULATOR_PATH_HAS_COMMA(androidSdk.getSdkHome()));
+        }
         if (snapshotState == SnapshotState.BOOT) {
             log(logger, Messages.STARTING_EMULATOR_FROM_SNAPSHOT());
         } else if (snapshotState == SnapshotState.INITIALISE) {
@@ -496,7 +506,7 @@ public class AndroidEmulator extends BuildWrapper implements Serializable {
             final SdkCliCommand adbUnlockCmd = adbShellCmds.getDismissKeyguardCommand(emu.serial());
             ArgumentListBuilder unlockCmd = emu.getToolCommand(adbUnlockCmd);
             Proc proc = emu.getProcStarter(unlockCmd).start();
-            proc.joinWithTimeout(adbTimeout, TimeUnit.MILLISECONDS, emu.launcher().getListener());
+            proc.joinWithTimeout(adbTimeout, TimeUnit.SECONDS, emu.launcher().getListener());
 
             // If a named emulator already existed, it may not have been booted yet, so the screen
             // wouldn't be locked.  Similarly, an non-named emulator may have already booted the
@@ -505,7 +515,7 @@ public class AndroidEmulator extends BuildWrapper implements Serializable {
             final SdkCliCommand adbSendBackKeyCmd = adbShellCmds.getSendBackKeyEventCommand(emu.serial());
             ArgumentListBuilder backCmd = emu.getToolCommand(adbSendBackKeyCmd);
             proc = emu.getProcStarter(backCmd).start();
-            proc.joinWithTimeout(adbTimeout, TimeUnit.MILLISECONDS, emu.launcher().getListener());
+            proc.joinWithTimeout(adbTimeout, TimeUnit.SECONDS, emu.launcher().getListener());
         }
 
         // Initialise snapshot image, if required
@@ -565,8 +575,10 @@ public class AndroidEmulator extends BuildWrapper implements Serializable {
                 if (!emuConfig.isNamedEmulator()) {
                     env.put(Constants.ENV_VAR_ANDROID_AVD_OS, emuConfig.getOsVersion().toString());
                     env.put(Constants.ENV_VAR_ANDROID_AVD_DENSITY, emuConfig.getScreenDensity().toString());
-                    env.put(Constants.ENV_VAR_ANDROID_AVD_RESOLUTION, emuConfig.getScreenResolution().toString());
-                    env.put(Constants.ENV_VAR_ANDROID_AVD_SKIN, emuConfig.getScreenResolution().getSkinName());
+                    if (emuConfig.getScreenResolution() != null) {
+                        env.put(Constants.ENV_VAR_ANDROID_AVD_RESOLUTION, emuConfig.getScreenResolution().toString());
+                        env.put(Constants.ENV_VAR_ANDROID_AVD_SKIN, emuConfig.getScreenResolution().getSkinName());
+                    }
                     env.put(Constants.ENV_VAR_ANDROID_AVD_LOCALE, emuConfig.getDeviceLocale());
                 }
                 if (androidSdk.hasKnownRoot()) {
@@ -1134,7 +1146,7 @@ public class AndroidEmulator extends BuildWrapper implements Serializable {
         private ValidationResult doCheckScreenResolution(String resolution, String density,
                 String osVersion, boolean allowVariables) {
             if (resolution == null || resolution.equals("")) {
-                return ValidationResult.error(Messages.SCREEN_RESOLUTION_REQUIRED());
+                return ValidationResult.ok(); // The device decides
             }
             String regex = Constants.REGEX_SCREEN_RESOLUTION_FULL;
             if (allowVariables) {

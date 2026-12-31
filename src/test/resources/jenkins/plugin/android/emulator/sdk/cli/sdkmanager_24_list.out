@@ -1,0 +1,178 @@
+Installed packages:
+  build-tools/34.0.0                                                                      34.0.0                 Android SDK Build-Tools 34
+  cmdline-tools/latest                                                                    24.0.0                 Android SDK Command-line Tools (latest)
+  emulator                                                                                37.3.10                Android Emulator
+  platform-tools                                                                          37.0.3                 Android SDK Platform-Tools
+  platforms/android-34                                                                    3.0.0                  Android SDK Platform 34
+  system-images/android-34/default/x86_64                                                 4.0.0                  Intel x86_64 Atom System Image
+Available packages:
+  build-tools/17.0.0                                                                      17.0.0                 Android SDK Build-Tools 17
+  build-tools/18.0.1                                                                      18.0.1                 Android SDK Build-Tools 18.0.1
+  build-tools/18.1.0                                                                      18.1.0                 Android SDK Build-Tools 18.1
+  build-tools/18.1.1                                                                      18.1.1                 Android SDK Build-Tools 18.1.1
+  build-tools/19.0.0                                                                      19.0.0                 Android SDK Build-Tools 19
+  build-tools/19.0.1                                                                      19.0.1                 Android SDK Build-Tools 19.0.1
+  build-tools/19.0.2                                                                      19.0.2                 Android SDK Build-Tools 19.0.2
+  build-tools/19.0.3                                                                      19.0.3                 Android SDK Build-Tools 19.0.3
+  build-tools/19.1.0                                                                      19.1.0                 Android SDK Build-Tools 19.1
+  build-tools/20.0.0                                                                      20.0.0                 Android SDK Build-Tools 20
+  build-tools/21.0.0                                                                      21.0.0                 Android SDK Build-Tools 21
+  build-tools/21.0.1                                                                      21.0.1                 Android SDK Build-Tools 21.0.1
+  build-tools/21.0.2                                                                      21.0.2                 Android SDK Build-Tools 21.0.2
+  build-tools/21.1.0                                                                      21.1.0                 Android SDK Build-Tools 21.1
+  build-tools/21.1.1                                                                      21.1.1                 Android SDK Build-Tools 21.1.1
+  build-tools/21.1.2                                                                      21.1.2                 Android SDK Build-Tools 21.1.2
+  build-tools/22.0.0                                                                      22.0.0                 Android SDK Build-Tools 22
+  build-tools/22.0.1                                                                      22.0.1                 Android SDK Build-Tools 22.0.1
+  build-tools/23.0.0                                                                      23.0.0                 Android SDK Build-Tools 23
+  build-tools/23.0.1                                                                      23.0.1                 Android SDK Build-Tools 23.0.1
+  build-tools/23.0.2                                                                      23.0.2                 Android SDK Build-Tools 23.0.2
+  build-tools/23.0.3                                                                      23.0.3                 Android SDK Build-Tools 23.0.3
+  build-tools/24.0.0                                                                      24.0.0                 Android SDK Build-Tools 24
+  build-tools/24.0.1                                                                      24.0.1                 Android SDK Build-Tools 24.0.1
+  build-tools/24.0.2                                                                      24.0.2                 Android SDK Build-Tools 24.0.2
+  build-tools/24.0.3                                                                      24.0.3                 Android SDK Build-Tools 24.0.3
+  build-tools/25.0.0                                                                      25.0.0                 Android SDK Build-Tools 25
+  build-tools/25.0.1                                                                      25.0.1                 Android SDK Build-Tools 25.0.1
+  build-tools/25.0.2                                                                      25.0.2                 Android SDK Build-Tools 25.0.2
+  build-tools/25.0.3                                                                      25.0.3                 Android SDK Build-Tools 25.0.3
+  build-tools/26.0.0                                                                      26.0.0                 Android SDK Build-Tools 26
+  build-tools/26.0.1                                                                      26.0.1                 Android SDK Build-Tools 26.0.1
+  build-tools/26.0.2                                                                      26.0.2                 Android SDK Build-Tools 26.0.2
+  build-tools/26.0.3                                                                      26.0.3                 Android SDK Build-Tools 26.0.3
+  build-tools/27.0.0                                                                      27.0.0                 Android SDK Build-Tools 27
+  build-tools/27.0.1                                                                      27.0.1                 Android SDK Build-Tools 27.0.1
+  build-tools/27.0.2                                                                      27.0.2                 Android SDK Build-Tools 27.0.2
+  build-tools/27.0.3                                                                      27.0.3                 Android SDK Build-Tools 27.0.3
+  build-tools/28.0.0                                                                      28.0.0                 Android SDK Build-Tools 28
+  build-tools/28.0.0-rc1                                                                  28.0.0-rc.1            Android SDK Build-Tools 28-rc1
+  build-tools/28.0.0-rc2                                                                  28.0.0-rc.2            Android SDK Build-Tools 28-rc2
+  build-tools/28.0.1                                                                      28.0.1                 Android SDK Build-Tools 28.0.1
+  build-tools/28.0.2                                                                      28.0.2                 Android SDK Build-Tools 28.0.2
+  build-tools/28.0.3                                                                      28.0.3                 Android SDK Build-Tools 28.0.3
+  build-tools/29.0.0                                                                      29.0.0                 Android SDK Build-Tools 29
+  build-tools/29.0.0-rc1                                                                  29.0.0-rc.1            Android SDK Build-Tools 29-rc1
+  build-tools/29.0.0-rc2                                                                  29.0.0-rc.2            Android SDK Build-Tools 29-rc2
+  build-tools/29.0.0-rc3                                                                  29.0.0-rc.3            Android SDK Build-Tools 29-rc3
+  build-tools/29.0.1                                                                      29.0.1                 Android SDK Build-Tools 29.0.1
+  build-tools/29.0.2                                                                      29.0.2                 Android SDK Build-Tools 29.0.2
+  build-tools/29.0.3                                                                      29.0.3                 Android SDK Build-Tools 29.0.3
+  build-tools/30.0.0                                                                      30.0.0                 Android SDK Build-Tools 30
+  build-tools/30.0.1                                                                      30.0.1                 Android SDK Build-Tools 30.0.1
+  build-tools/30.0.2                                                                      30.0.2                 Android SDK Build-Tools 30.0.2
+  build-tools/30.0.3                                                                      30.0.3                 Android SDK Build-Tools 30.0.3
+  build-tools/31.0.0                                                                      31.0.0                 Android SDK Build-Tools 31
+  build-tools/32.0.0                                                                      32.0.0                 Android SDK Build-Tools 32
+  build-tools/32.1.0-rc1                                                                  32.1.0-rc.1            Android SDK Build-Tools 32.1-rc1
+  build-tools/33.0.0                                                                      33.0.0                 Android SDK Build-Tools 33
+  build-tools/33.0.1                                                                      33.0.1                 Android SDK Build-Tools 33.0.1
+  build-tools/33.0.2                                                                      33.0.2                 Android SDK Build-Tools 33.0.2
+  build-tools/33.0.3                                                                      33.0.3                 Android SDK Build-Tools 33.0.3
+  build-tools/34.0.0                                                                      34.0.0                 Android SDK Build-Tools 34
+  build-tools/34.0.0-rc1                                                                  34.0.0-rc.1            Android SDK Build-Tools 34-rc1
+  build-tools/34.0.0-rc2                                                                  34.0.0-rc.2            Android SDK Build-Tools 34-rc2
+  build-tools/34.0.0-rc3                                                                  34.0.0-rc.3            Android SDK Build-Tools 34-rc3
+  build-tools/35.0.0                                                                      35.0.0                 Android SDK Build-Tools 35
+  build-tools/35.0.0-rc1                                                                  35.0.0-rc.1            Android SDK Build-Tools 35-rc1
+  build-tools/35.0.0-rc2                                                                  35.0.0-rc.2            Android SDK Build-Tools 35-rc2
+  build-tools/35.0.0-rc3                                                                  35.0.0-rc.3            Android SDK Build-Tools 35-rc3
+  build-tools/35.0.0-rc4                                                                  35.0.0-rc.4            Android SDK Build-Tools 35-rc4
+  build-tools/35.0.1                                                                      35.0.1                 Android SDK Build-Tools 35.0.1
+  build-tools/36.0.0                                                                      36.0.0                 Android SDK Build-Tools 36
+  build-tools/36.0.0-rc1                                                                  36.0.0-rc.1            Android SDK Build-Tools 36-rc1
+  build-tools/36.0.0-rc3                                                                  36.0.0-rc.3            Android SDK Build-Tools 36-rc3
+  build-tools/36.0.0-rc4                                                                  36.0.0-rc.4            Android SDK Build-Tools 36-rc4
+  build-tools/36.0.0-rc5                                                                  36.0.0-rc.5            Android SDK Build-Tools 36-rc5
+  build-tools/36.1.0                                                                      36.1.0                 Android SDK Build-Tools 36.1
+  build-tools/36.1.0-rc1                                                                  36.1.0-rc.1            Android SDK Build-Tools 36.1-rc1
+  build-tools/37.0.0                                                                      37.0.0                 Android SDK Build-Tools 37
+  build-tools/37.0.0-rc1                                                                  37.0.0-rc.1            Android SDK Build-Tools 37-rc1
+  build-tools/37.0.0-rc2                                                                  37.0.0-rc.2            Android SDK Build-Tools 37-rc2
+  build-tools/38.0.0-rc1                                                                  38.0.0-rc.1            Android SDK Build-Tools 38-rc1
+  build-tools/38.0.0-rc2                                                                  38.0.0-rc.2            Android SDK Build-Tools 38-rc2
+  cmake/3.22.1                                                                            3.22.1                 CMake 3.22.1
+  cmdline-tools/1.0                                                                       1.0.0                  Android SDK Command-line Tools
+  cmdline-tools/10.0                                                                      10.0.0                 Android SDK Command-line Tools
+  cmdline-tools/11.0                                                                      11.0.0                 Android SDK Command-line Tools
+  cmdline-tools/12.0                                                                      12.0.0                 Android SDK Command-line Tools
+  cmdline-tools/13.0                                                                      13.0.0                 Android SDK Command-line Tools
+  cmdline-tools/16.0                                                                      16.0.0                 Android SDK Command-line Tools
+  cmdline-tools/16.0-alpha01                                                              16.0.0-rc.1            Android SDK Command-line Tools
+  cmdline-tools/17.0                                                                      17.0.0                 Android SDK Command-line Tools
+  cmdline-tools/19.0                                                                      19.0.0                 Android SDK Command-line Tools
+  cmdline-tools/19.0-alpha01                                                              19.0.0-rc.1            Android SDK Command-line Tools
+  cmdline-tools/2.0                                                                       2.0.0                  Android SDK Command-line Tools
+  cmdline-tools/2.1                                                                       2.1.0                  Android SDK Command-line Tools
+  cmdline-tools/20.0                                                                      20.0.0                 Android SDK Command-line Tools
+  cmdline-tools/21.0                                                                      21.0.0                 Android SDK Command-line Tools
+  cmdline-tools/22.0                                                                      22.0.0                 Android SDK Command-line Tools
+  cmdline-tools/23.0                                                                      23.0.0                 Android SDK Command-line Tools
+  cmdline-tools/24.0                                                                      24.0.0                 Android SDK Command-line Tools
+  cmdline-tools/3.0                                                                       3.0.0                  Android SDK Command-line Tools
+  cmdline-tools/4.0                                                                       4.0.0                  Android SDK Command-line Tools
+  cmdline-tools/5.0                                                                       5.0.0                  Android SDK Command-line Tools
+  cmdline-tools/6.0                                                                       6.0.0                  Android SDK Command-line Tools
+  cmdline-tools/7.0                                                                       7.0.0                  Android SDK Command-line Tools
+  cmdline-tools/8.0                                                                       8.0.0                  Android SDK Command-line Tools
+  cmdline-tools/9.0                                                                       9.0.0                  Android SDK Command-line Tools
+  cmdline-tools/latest                                                                    24.0.0                 Android SDK Command-line Tools (latest)
+  emulator                                                                                37.3.10                Android Emulator
+  ndk/27.0.11718014                                                                       27.0.11718014-rc.1     NDK (Side by side) 27.0.11718014
+  ndk/27.0.11902837                                                                       27.0.11902837-rc.2     NDK (Side by side) 27.0.11902837
+  ndk/27.0.12077973                                                                       27.0.12077973          NDK (Side by side) 27.0.12077973
+  ndk/27.1.12297006                                                                       27.1.12297006          NDK (Side by side) 27.1.12297006
+  ndk/27.2.12479018                                                                       27.2.12479018          NDK (Side by side) 27.2.12479018
+  ndk/27.3.13750724                                                                       27.3.13750724          NDK (Side by side) 27.3.13750724
+  platform-tools                                                                          37.0.3                 Android SDK Platform-Tools
+  platforms/android-3                                                                     4.0.0                  Android SDK Platform 3
+  platforms/android-30                                                                    3.0.0                  Android SDK Platform 30
+  platforms/android-31                                                                    1.0.0                  Android SDK Platform 31
+  platforms/android-32                                                                    1.0.0                  Android SDK Platform 32
+  platforms/android-33                                                                    3.0.0                  Android SDK Platform 33
+  platforms/android-33-ext4                                                               1.0.0                  Android SDK Platform 33-ext4
+  platforms/android-33-ext5                                                               1.0.0                  Android SDK Platform 33-ext5
+  platforms/android-34                                                                    3.0.0 (+1)             Android SDK Platform 34
+  platforms/android-34-ext10                                                              1.0.0                  Android SDK Platform 34-ext10
+  platforms/android-34-ext11                                                              1.0.0                  Android SDK Platform 34-ext11
+  platforms/android-34-ext12                                                              1.0.0                  Android SDK Platform 34-ext12
+  platforms/android-34-ext8                                                               1.0.0                  Android SDK Platform 34-ext8
+  platforms/android-35                                                                    2.0.0                  Android SDK Platform 35
+  platforms/android-35-ext14                                                              1.0.0                  Android SDK Platform 35-ext14
+  platforms/android-35-ext15                                                              1.0.0                  Android SDK Platform 35-ext15
+  platforms/android-36                                                                    2.0.0                  Android SDK Platform 36
+  platforms/android-36-ext18                                                              1.0.0                  Android SDK Platform 36-ext18
+  platforms/android-36-ext19                                                              1.0.0                  Android SDK Platform 36-ext19
+  platforms/android-36.1                                                                  1.0.0                  Android SDK Platform 36.1
+  platforms/android-37.0                                                                  2.0.0                  Android SDK Platform 37.0
+  platforms/android-37.1                                                                  1.0.0                  Android SDK Platform 37.1
+  platforms/android-37.2                                                                  2.0.0                  Android SDK Platform 37.2
+  platforms/android-37.2-beta1                                                            1.0.0                  Android SDK Platform 37.2-beta1
+  platforms/android-37.2-beta2                                                            2.0.0                  Android SDK Platform 37.2-beta2
+  platforms/android-37.2-beta3                                                            3.0.0                  Android SDK Platform 37.2-beta3
+  platforms/android-37.2-ext25                                                            1.0.0                  Android SDK Platform 37.2-ext25
+  platforms/android-38.0-beta1                                                            1.0.0                  Android SDK Platform 38.0-beta1
+  platforms/android-38.0-beta2                                                            2.0.0                  Android SDK Platform 38.0-beta2
+  system-images/android-34/android-desktop/arm64-v8a                                      1.0.0                  Desktop ARM 64 v8a System Image
+  system-images/android-34/android-desktop/x86_64                                         1.0.0                  Desktop Intel x86_64 Atom System Image
+  system-images/android-34/android-tv/arm64-v8a                                           3.0.0                  Android TV ARM 64 v8a System Image
+  system-images/android-34/android-tv/x86                                                 3.0.0                  Android TV Intel x86 Atom System Image
+  system-images/android-34/android-wear/arm64-v8a                                         1.0.0                  Wear OS 5 ARM 64 v8a System Image
+  system-images/android-34/android-wear/x86_64                                            1.0.0                  Wear OS 5 Intel x86_64 Atom System Image
+  system-images/android-34/android-xr-preview-playstore/arm64-v8a                         4.0.0                  Google Play XR Preview API v4 ARM 64 v8a System Image (Developer Preview)
+  system-images/android-34/android-xr-preview-playstore/x86_64                            4.0.0                  Google Play XR Preview API v4 Intel x86_64 Atom System Image (Developer Preview)
+  system-images/android-34/android-xr-v3-playstore/arm64-v8a                              3.0.0                  Google Play XR API v3 ARM 64 v8a System Image (Developer Preview)
+  system-images/android-34/android-xr-v3-playstore/x86_64                                 3.0.0                  Google Play XR API v3 Intel x86_64 Atom System Image (Developer Preview)
+  system-images/android-34/aosp_atd/arm64-v8a                                             2.0.0                  AOSP ATD ARM 64 v8a System Image
+  system-images/android-34/aosp_atd/x86_64                                                2.0.0                  AOSP ATD Intel x86_64 Atom System Image
+  system-images/android-34/default/arm64-v8a                                              4.0.0                  ARM 64 v8a System Image
+  system-images/android-34/default/x86_64                                                 4.0.0                  Intel x86_64 Atom System Image
+  system-images/android-34/google-tv/arm64-v8a                                            3.0.0                  Google TV ARM 64 v8a System Image
+  system-images/android-34/google-tv/x86                                                  3.0.0                  Google TV Intel x86 Atom System Image
+  system-images/android-34/google-xr/arm64-v8a                                            7.0.0                  Google Play XR ARM 64 v8a System Image (Developer Preview)
+  system-images/android-34/google-xr/x86_64                                               7.0.0                  Google Play XR Intel x86_64 Atom System Image (Developer Preview)
+  system-images/android-34/google_apis/arm64-v8a                                          14.0.0                 Google APIs ARM 64 v8a System Image
+  system-images/android-34/google_apis/x86_64                                             14.0.0                 Google APIs Intel x86_64 Atom System Image
+  system-images/android-34/google_apis_playstore/arm64-v8a                                14.0.0                 Google Play ARM 64 v8a System Image
+  system-images/android-34/google_apis_playstore/x86_64                                   14.0.0                 Google Play Intel x86_64 Atom System Image
+  system-images/android-34/google_atd/arm64-v8a                                           1.0.0                  Google APIs ATD ARM 64 System Image
+  system-images/android-34/google_atd/x86_64                                              1.0.0                  Google APIs ATD Intel x86_64 Atom System Image

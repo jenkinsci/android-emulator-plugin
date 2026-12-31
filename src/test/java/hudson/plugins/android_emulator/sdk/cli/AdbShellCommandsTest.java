@@ -113,11 +113,11 @@ class AdbShellCommandsTest {
 
     @Test
     void testAdbMonkeyCommand() {
-        assertAdbShellCommand("-s dummyId shell monkey -v -v -s 28640 --throttle 0 --dbg-no-events --ignore-crashes 1",
+        assertAdbShellCommand("-s dummyId shell monkey -v -v -s 28640 --throttle 0 --dbg-no-events --ignore-crashes 1 2>&1",
                 SdkCliCommandFactory.getAdbShellCommandForAPILevel(25).getMonkeyInputCommand("dummyId", 28640, 0, "--dbg-no-events --ignore-crashes", 1));
-        assertAdbShellCommand("-s android-23920 shell monkey -v -v -s 0 --throttle 100 -p test -c main 999",
+        assertAdbShellCommand("-s android-23920 shell monkey -v -v -s 0 --throttle 100 -p test -c main 999 2>&1",
                 SdkCliCommandFactory.getAdbShellCommandForAPILevel(22).getMonkeyInputCommand("android-23920", 0, 100, "-p test -c main", 999));
-        assertAdbShellCommand("-s xid shell monkey -v -v -s 73 --throttle 333 --monitor-native-crashes 33",
+        assertAdbShellCommand("-s xid shell monkey -v -v -s 73 --throttle 333 --monitor-native-crashes 33 2>&1",
                 SdkCliCommandFactory.getAdbShellCommandForAPILevel( 3).getMonkeyInputCommand("xid", 73, 333, "--monitor-native-crashes", 33));
     }
 
