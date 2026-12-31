@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assumptions.assumeThat;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import hudson.EnvVars;
+import hudson.ProxyConfiguration;
 import hudson.matrix.Axis;
 import hudson.matrix.AxisList;
 import hudson.matrix.MatrixProject;
@@ -110,6 +111,56 @@ class BuildEnvironmentTest {
     }
 
     @Test
+    void emulatorStartsWhereThePluginCreatedTheAvd() throws Exception {
+        createCurrentSdk();
+        Path environment = recordEmulatorEnvironment();
+        String elsewhere = temp.resolve("elsewhere").toString();
+        setAvdLocation(elsewhere);
+
+        FreeStyleBuild build = runEmulatorJob();
+
+        String workspace = build.getWorkspace().getRemote();
+        assertThat(Files.readAllLines(environment)).isNotEmpty().containsOnly(
+                workspace + "|" + workspace + "/.android/|" + workspace + "/.android/avd/");
+    }
+
+    @Test
+    void existingAvdIsStartedWhereTheBuildSaysItIs() throws Exception {
+        createCurrentSdk();
+        Path environment = recordEmulatorEnvironment();
+        String elsewhere = temp.resolve("elsewhere").toString();
+        setAvdLocation(elsewhere);
+        Path avd = temp.resolve("elsewhere/.android/avd");
+        Files.createDirectories(avd.resolve("mine.avd"));
+        Files.writeString(avd.resolve("mine.ini"), "target=android-21\n");
+        Files.writeString(avd.resolve("mine.avd/config.ini"), "");
+        FreeStyleProject project = createJob();
+        AndroidEmulator emulator = new AndroidEmulator("mine", null, null, null, null, null,
+                null, false, false, false, false, 0, 0, null, null, null, null, null);
+        emulator.setAdbTimeout(1); // Without a timeout, the plugin waits forever for the emulator
+        project.getBuildWrappersList().add(emulator);
+
+        project.scheduleBuild2(0).get(60, TimeUnit.SECONDS);
+
+        assertThat(Files.readAllLines(environment)).isNotEmpty()
+                .containsOnly(elsewhere + "|" + elsewhere + "|" + elsewhere);
+    }
+
+    private Path recordEmulatorEnvironment() throws IOException {
+        Path log = temp.resolve("emulator.log");
+        script(sdk.resolve("emulator/emulator"),
+                "echo \"$ANDROID_SDK_HOME|$ANDROID_EMULATOR_HOME|$ANDROID_AVD_HOME\" >> '" + log + "'");
+        return log;
+    }
+
+    private void setAvdLocation(String directory) {
+        j.jenkins.getGlobalNodeProperties().add(new EnvironmentVariablesNodeProperty(
+                new Entry("ANDROID_SDK_HOME", directory),
+                new Entry("ANDROID_EMULATOR_HOME", directory),
+                new Entry("ANDROID_AVD_HOME", directory)));
+    }
+
+    @Test
     void emulatorSetupUnsetsVariablesTheBuildLeavesEmpty() throws Exception {
         assumeThat(System.getenv("HOME")).isNotEmpty();
         createCurrentSdk();
@@ -189,6 +240,48 @@ class BuildEnvironmentTest {
                 null, false, false, false, false, 0, 0, null, "x86", null, null, null);
         emulator.setAdbTimeout(1); // Without a timeout, the plugin waits forever for the emulator
         return emulator;
+    }
+
+    @Test
+    void sdkManagerUsesProxyOfJenkins() throws Exception {
+        createCurrentSdk();
+        script(sdk.resolve("cmdline-tools/bin/sdkmanager"), "echo \"$*\" >> '" + toolLog + ".args'");
+        j.jenkins.setProxy(new ProxyConfiguration("proxy.example.com", 3128));
+
+        runEmulatorJob();
+
+        assertThat(Files.readAllLines(temp.resolve("tools.log.args")))
+                .anyMatch(call -> call.contains("system-images"))
+                .allSatisfy(call -> assertThat(call)
+                        .contains("--proxy=http --proxy_host=proxy.example.com --proxy_port=3128 "));
+    }
+
+    @Test
+    void sdkManagerConnectsDirectlyToExcludedHost() throws Exception {
+        createCurrentSdk();
+        script(sdk.resolve("cmdline-tools/bin/sdkmanager"), "echo \"$*\" >> '" + toolLog + ".args'");
+        j.jenkins.setProxy(new ProxyConfiguration("proxy.example.com", 3128, null, null, "*.google.com"));
+
+        runEmulatorJob();
+
+        assertThat(Files.readAllLines(temp.resolve("tools.log.args")))
+                .isNotEmpty().noneMatch(call -> call.contains("proxy"));
+    }
+
+    @Test
+    void legacyToolUsesProxyOfJenkins() throws Exception {
+        createLegacySdk();
+        script(sdk.resolve("tools/android"), "echo \"$*\" >> '" + toolLog + ".args'");
+        j.jenkins.setProxy(new ProxyConfiguration("proxy.example.com", 3128));
+        FreeStyleProject project = createJob();
+        project.setScm(new SingleFileSCM("project.properties", "target=android-21\n"));
+        project.getBuildersList().add(new ProjectPrerequisitesInstaller());
+
+        project.scheduleBuild2(0).get(60, TimeUnit.SECONDS);
+
+        assertThat(Files.readAllLines(temp.resolve("tools.log.args")))
+                .anyMatch(call -> call.matches("update sdk .* --proxy-host proxy.example.com --proxy-port 3128"))
+                .filteredOn(call -> call.startsWith("list target")).noneMatch(call -> call.contains("proxy"));
     }
 
     private FreeStyleProject createJob() throws IOException {
