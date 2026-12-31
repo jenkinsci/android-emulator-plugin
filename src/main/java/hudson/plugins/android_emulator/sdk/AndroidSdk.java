@@ -32,6 +32,14 @@ public class AndroidSdk implements Serializable {
 
     private static final String CMDLINE_TOOLS = "cmdline-tools";
 
+    /** Where the Command-Line Tools can be, the directory that Google's tools use first. */
+    private static final String[] CMD_TOOLS_BIN_DIRS = {
+            ToolLocator.CMD_TOOLS_LATEST_BIN_DIR, ToolLocator.CMD_TOOLS_BIN_DIR
+    };
+
+    /** Describes the package that a directory of the SDK comes from. */
+    private static final String SOURCE_PROPERTIES = "source.properties";
+
     /**
      * First version where the 'android' command is deprecated/removed
      * and fully replaced by 'avdmanager' and 'sdkmanager'
@@ -45,6 +53,7 @@ public class AndroidSdk implements Serializable {
     private final String sdkHome;
     private String sdkToolsPackage;
     private String sdkToolsVersion;
+    private String sdkToolsBinDir = ToolLocator.TOOLS_BIN_DIR;
 
     public AndroidSdk(String root, String home) throws IOException {
         this.sdkRoot = root;
@@ -55,10 +64,51 @@ public class AndroidSdk implements Serializable {
     }
 
     private void determineVersion() throws IOException {
-        // Determine SDK tools version
-        File toolsPropFile = new File(sdkRoot, "tools/source.properties");
-        Map<String, String> toolsProperties;
-        toolsProperties = ConfigFileUtils.parseConfigFile(toolsPropFile);
+        final File toolsProperties = new File(sdkRoot, ToolLocator.TOOLS_DIR + "/" + SOURCE_PROPERTIES);
+        final String cmdLineToolsBinDir = findCommandLineTools();
+        if (cmdLineToolsBinDir == null) {
+            readPackage(toolsProperties);
+            return;
+        }
+
+        if (toolsProperties.exists()) {
+            readPackage(toolsProperties);
+            if (useLegacySdkStructure()) {
+                if (!hasTool("emulator/emulator", ".exe")) {
+                    // The emulator is the one of the old SDK Tools, so use those for everything
+                    return;
+                }
+                sdkToolsPackage = null;
+                sdkToolsVersion = null;
+            }
+        }
+        final File cmdLineToolsProperties =
+                new File(new File(sdkRoot, cmdLineToolsBinDir).getParentFile(), SOURCE_PROPERTIES);
+        if (cmdLineToolsProperties.exists()) {
+            readPackage(cmdLineToolsProperties);
+        }
+        if (sdkToolsPackage == null) {
+            sdkToolsPackage = CMDLINE_TOOLS;
+        }
+        sdkToolsBinDir = cmdLineToolsBinDir;
+    }
+
+    /** @return The directory in the SDK that has the Command-Line Tools, or {@code null} if it has none. */
+    private String findCommandLineTools() {
+        for (String directory : CMD_TOOLS_BIN_DIRS) {
+            if (hasTool(directory + "/sdkmanager", ".bat")) {
+                return directory;
+            }
+        }
+        return null;
+    }
+
+    private boolean hasTool(String path, String windowsExtension) {
+        return new File(sdkRoot, path).exists() || new File(sdkRoot, path + windowsExtension).exists();
+    }
+
+    private void readPackage(File propertiesFile) throws IOException {
+        final Map<String, String> toolsProperties = ConfigFileUtils.parseConfigFile(propertiesFile);
         sdkToolsPackage = Util.fixEmptyAndTrim(toolsProperties.get("Pkg.Path"));
         if (sdkToolsPackage != null) {
             int indexOf = sdkToolsPackage.indexOf(';');
@@ -83,6 +133,11 @@ public class AndroidSdk implements Serializable {
 
     public String getSdkHome() {
         return this.sdkHome;
+    }
+
+    /** @return The directory of {@code sdkmanager} and {@code avdmanager}, relative to the SDK root. */
+    public String getSdkToolsBinDir() {
+        return this.sdkToolsBinDir;
     }
 
     public String getSdkToolsVersion() {
