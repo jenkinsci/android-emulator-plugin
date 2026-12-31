@@ -2,6 +2,7 @@ package hudson.plugins.android_emulator;
 
 import java.io.IOException;
 import java.io.PrintStream;
+import java.util.List;
 
 import org.jvnet.hudson.plugins.port_allocator.PortAllocationManager;
 
@@ -24,6 +25,9 @@ public class AndroidEmulatorContext {
     /** Interval during which an emulator command should complete. */
     public static final int EMULATOR_COMMAND_TIMEOUT_MS = 60 * 1000;
 
+    private static final List<String> AVD_LOCATION_VARIABLES =
+            List.of(Constants.ENV_VAR_ANDROID_SDK_HOME, "ANDROID_EMULATOR_HOME", "ANDROID_AVD_HOME");
+
 	private int adbPort, userPort, adbServerPort, emulatorCallbackPort;
 	private String serial;
 
@@ -31,6 +35,7 @@ public class AndroidEmulatorContext {
 	private Proc emulatorProcess;
 
 	private AndroidSdk sdk;
+	private boolean avdInSdkHome;
 
 	private AbstractBuild<?, ?> build;
 	private BuildListener listener;
@@ -88,6 +93,15 @@ public class AndroidEmulatorContext {
 
         // Set the emulator qualifier based on the telnet port
         serial = String.format("emulator-%d", userPort);
+    }
+
+    /**
+     * Sets whether the AVD is in the SDK home of the plugin, even if the build sets another folder.
+     *
+     * @param avdInSdkHome {@code false} to let the variables of the build decide
+     */
+    void setAvdInSdkHome(boolean avdInSdkHome) {
+        this.avdInSdkHome = avdInSdkHome;
     }
 
     public void cleanUp() {
@@ -154,6 +168,9 @@ public class AndroidEmulatorContext {
         }
         if (sdk.hasKnownHome()) {
             String sdkHome = sdk.getSdkHome();
+            if (avdInSdkHome) {
+                buildEnvironment.keySet().removeAll(AVD_LOCATION_VARIABLES);
+            }
             buildEnvironment.putIfAbsent(Constants.ENV_VAR_ANDROID_SDK_HOME, sdkHome);
             buildEnvironment.putIfAbsent("ANDROID_EMULATOR_HOME", sdkHome + "/.android/");
             buildEnvironment.putIfAbsent("ANDROID_AVD_HOME", sdkHome + "/.android/avd/");

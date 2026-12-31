@@ -150,6 +150,10 @@ locate a usable set of SDK tools. If, after all these steps, the
 required Android SDK tools are not found and auto-installation is
 disabled, the build will be marked as "not built" and will stop.
 
+When Jenkins has an HTTP proxy configured, the SDK tools use it to
+download components. They don't support proxies that need a user name and
+password.
+
 ### Job configuration
 
 ##### Running on headless build machines

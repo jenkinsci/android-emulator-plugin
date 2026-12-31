@@ -9,8 +9,8 @@ import java.util.List;
 public class SdkToolsCommands00To16 extends SdkToolsCommands17To25_2 implements SdkToolsCommands {
 
     @Override
-    public SdkCliCommand getSdkInstallAndUpdateCommand(final String proxySettings, final List<String> components) {
-        final SdkCliCommand cmd = super.getSdkInstallAndUpdateCommand(proxySettings, components);
+    public SdkCliCommand getSdkInstallAndUpdateCommand(final List<String> components) {
+        final SdkCliCommand cmd = super.getSdkInstallAndUpdateCommand(components);
         return new SdkCliCommand(cmd.getTool(), cmd.getArgs().replaceFirst("^update sdk -u -a", "update sdk -u -o"));
     }
 }
