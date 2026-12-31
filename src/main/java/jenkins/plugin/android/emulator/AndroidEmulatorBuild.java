@@ -25,6 +25,7 @@ package jenkins.plugin.android.emulator;
 
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.List;
 import java.util.Locale;
@@ -101,6 +102,7 @@ public class AndroidEmulatorBuild extends SimpleBuildWrapper {
 
     // advanced options
     private int adbTimeout;
+    private String commandLineOptions;
 
     @DataBoundConstructor
     public AndroidEmulatorBuild(@CheckForNull String emulatorTool, String osVersion, String screenDensity, String screenResolution) {
@@ -150,6 +152,10 @@ public class AndroidEmulatorBuild extends SimpleBuildWrapper {
         config.setTargetABI(Util.replaceMacro(targetABI, env));
         config.setHardware(hardwareProperties.stream() //
                 .map(p -> new HardwareProperty(Util.replaceMacro(p.getKey(), env), Util.replaceMacro(p.getValue(), env))) //
+                .collect(Collectors.toList()));
+        // split before replacing variables, so that a value with spaces stays one argument
+        config.setCommandLineOptions(Arrays.stream(Util.tokenize(Util.fixNull(commandLineOptions))) //
+                .map(o -> Util.replaceMacro(o, env)) //
                 .collect(Collectors.toList()));
         config.setADBConnectionTimeout(getAdbTimeout() * 1000);
         config.setReportPort(55000); // FIXME
@@ -270,6 +276,15 @@ public class AndroidEmulatorBuild extends SimpleBuildWrapper {
     @DataBoundSetter
     public void setAdbTimeout(int adbTimeout) {
         this.adbTimeout = adbTimeout;
+    }
+
+    public String getCommandLineOptions() {
+        return commandLineOptions;
+    }
+
+    @DataBoundSetter
+    public void setCommandLineOptions(String commandLineOptions) {
+        this.commandLineOptions = Util.fixEmptyAndTrim(commandLineOptions);
     }
 
     @Symbol("androidEmulator")

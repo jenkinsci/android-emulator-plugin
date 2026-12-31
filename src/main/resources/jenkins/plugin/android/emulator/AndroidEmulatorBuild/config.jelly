@@ -80,6 +80,9 @@ THE SOFTWARE.
             <f:entry title="${%advanced.adbTimeout.title}" field="adbTimeout" description="${%advanced.adbTimeout.description}">
                 <f:number default="60" />
             </f:entry>
+            <f:entry title="${%advanced.commandLineOptions.title}" field="commandLineOptions" description="${%advanced.commandLineOptions.description}">
+                <f:textbox />
+            </f:entry>
         </f:advanced>
     </f:advanced>
 </j:jelly>

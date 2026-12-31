@@ -358,6 +358,9 @@ Before you use these steps, note that:
 -   `androidEmulator` waits up to 60 seconds for the emulator to start. Set
     `adbTimeout` (in seconds) to change that. It doesn't cover the steps
     inside the block, so the example puts `adb` in a `timeout`.
+-   To give the emulator more options, set `commandLineOptions`. For
+    example, `commandLineOptions: '-timezone Europe/Paris'` sets its time
+    zone. Put double quotes around a value that contains spaces.
 -   `wait-for-device` returns when `adb` can reach the emulator, which can
     be before Android has finished booting.
 -   Ports are fixed, so run only one `androidEmulator` at a time on each
