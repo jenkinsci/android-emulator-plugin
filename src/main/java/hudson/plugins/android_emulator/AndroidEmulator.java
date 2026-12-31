@@ -106,7 +106,7 @@ public class AndroidEmulator extends BuildWrapper implements Serializable {
     @Exported public final int startupTimeout;
     @Exported public final String commandLineOptions;
     @Exported public final String executable;
-    private int adbTimeout;
+    private int adbTimeout = ADB_CONNECT_TIMEOUT;
     private String logcatArguments;
 
 
@@ -505,7 +505,7 @@ public class AndroidEmulator extends BuildWrapper implements Serializable {
             final SdkCliCommand adbUnlockCmd = adbShellCmds.getDismissKeyguardCommand(emu.serial());
             ArgumentListBuilder unlockCmd = emu.getToolCommand(adbUnlockCmd);
             Proc proc = emu.getProcStarter(unlockCmd).start();
-            proc.joinWithTimeout(adbTimeout, TimeUnit.MILLISECONDS, emu.launcher().getListener());
+            proc.joinWithTimeout(adbTimeout, TimeUnit.SECONDS, emu.launcher().getListener());
 
             // If a named emulator already existed, it may not have been booted yet, so the screen
             // wouldn't be locked.  Similarly, an non-named emulator may have already booted the
@@ -514,7 +514,7 @@ public class AndroidEmulator extends BuildWrapper implements Serializable {
             final SdkCliCommand adbSendBackKeyCmd = adbShellCmds.getSendBackKeyEventCommand(emu.serial());
             ArgumentListBuilder backCmd = emu.getToolCommand(adbSendBackKeyCmd);
             proc = emu.getProcStarter(backCmd).start();
-            proc.joinWithTimeout(adbTimeout, TimeUnit.MILLISECONDS, emu.launcher().getListener());
+            proc.joinWithTimeout(adbTimeout, TimeUnit.SECONDS, emu.launcher().getListener());
         }
 
         // Initialise snapshot image, if required
