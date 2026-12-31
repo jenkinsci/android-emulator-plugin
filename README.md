@@ -642,6 +642,18 @@ If you really need to see the emulator UI, you can either run Jenkins
 not as a service, or add an agent node to Jenkins (e.g. launch agent via
 JNLP on the same machine) which will bypass this isolation.
 
+### Gradle says "No connected devices!"
+
+Each build uses its own port for the ADB server, which Gradle reads from
+`ANDROID_ADB_SERVER_PORT`. A Gradle daemon that is still running from an
+earlier build keeps using the port of that build, so it can't find the
+emulator of the current one. Run Gradle without the daemon for the tasks
+that need the emulator:
+
+```
+./gradlew --no-daemon connectedAndroidTest
+```
+
 ### Unexpected timeouts or hanging during build
 
 AVDs can, on occasion, time-out unexpectedly or stop responding during a
