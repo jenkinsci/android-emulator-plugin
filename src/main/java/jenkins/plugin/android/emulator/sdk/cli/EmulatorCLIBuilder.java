@@ -2,6 +2,9 @@ package jenkins.plugin.android.emulator.sdk.cli;
 
 import java.net.URI;
 import java.net.URISyntaxException;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 import java.util.Locale;
 
 import edu.umd.cs.findbugs.annotations.CheckForNull;
@@ -64,6 +67,7 @@ public class EmulatorCLIBuilder {
     private String locale;
     private int reportConsolePort = -1;
     private int reportConsoleTimeout;
+    private List<String> options = Collections.emptyList();
 
     private EmulatorCLIBuilder(@CheckForNull FilePath executable) {
         if (executable == null) {
@@ -124,6 +128,17 @@ public class EmulatorCLIBuilder {
 
     public EmulatorCLIBuilder locale(String locale) {
         this.locale = Util.fixEmptyAndTrim(locale);
+        return this;
+    }
+
+    /**
+     * Sets more options for the emulator, added after all the others.
+     *
+     * @param options one element for each argument
+     * @return this builder
+     */
+    public EmulatorCLIBuilder options(List<String> options) {
+        this.options = new ArrayList<>(options);
         return this;
     }
 
@@ -216,6 +231,8 @@ public class EmulatorCLIBuilder {
         if (reportConsolePort > 0) {
             arguments.add("-report-console", "tcp:" + reportConsolePort + ",max=" + reportConsoleTimeout);
         }
+
+        options.forEach(arguments::add);
 
         return new CLICommand<>(executable, arguments, env);
     }

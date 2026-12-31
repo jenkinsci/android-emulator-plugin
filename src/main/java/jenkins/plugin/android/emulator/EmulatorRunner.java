@@ -170,6 +170,7 @@ public class EmulatorRunner {
                 .reportConsolePort(config.getReportPort()) // FIXME
                 .proxy(proxy) //
                 .quickBoot(SNAPSHOT.NOT_PERSIST)
+                .options(config.getCommandLineOptions()) //
                 .build(5554) // FIXME calculate the free using the executor number, in case of multiple emulator for this executor than store into a map <Node, port> pay attention on Node that could not be saved into an aware map.
                 .withEnv(env) //
                 .executeAsync(listener);
