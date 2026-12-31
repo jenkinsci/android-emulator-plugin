@@ -666,6 +666,9 @@ public class AndroidEmulator extends BuildWrapper implements Serializable {
                 Thread.sleep(3 * 1000);
                 if (logcatProcess.isAlive()) {
                     Utils.killProcess(logcatProcess, KILL_PROCESS_TIMEOUT_MS);
+                    if (Thread.interrupted()) {
+                        interruption = new InterruptedException();
+                    }
                 }
             }
             try {
@@ -711,11 +714,13 @@ public class AndroidEmulator extends BuildWrapper implements Serializable {
     /** Stops the emulator process, by force if it does not end by itself. */
     private static void stopEmulator(AndroidEmulatorContext emu) throws IOException, InterruptedException {
         emu.sendCommand("kill");
+        throwIfInterrupted();
 
         // The result of the command doesn't tell whether the process has ended, so check that.
         // If it is still there after a few seconds, kill it, and force it if it ignores that too.
         if (!emu.waitForExit(KILL_PROCESS_TIMEOUT_MS)) {
             Utils.killProcess(emu.process(), KILL_PROCESS_TIMEOUT_MS);
+            throwIfInterrupted();
             if (emu.process().isAlive()) {
                 log(emu.logger(), Messages.FORCING_EMULATOR_TO_STOP());
                 emu.killForcibly();
@@ -723,6 +728,12 @@ public class AndroidEmulator extends BuildWrapper implements Serializable {
                     log(emu.logger(), Messages.EMULATOR_SHUTDOWN_FAILED());
                 }
             }
+        }
+    }
+
+    private static void throwIfInterrupted() throws InterruptedException {
+        if (Thread.interrupted()) {
+            throw new InterruptedException();
         }
     }
 

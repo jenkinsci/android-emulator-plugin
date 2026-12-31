@@ -585,6 +585,7 @@ public class Utils {
             result = task.get(timeoutMs, TimeUnit.MILLISECONDS);
         } catch (TimeoutException ex) {
         } catch (InterruptedException ex) {
+            Thread.currentThread().interrupt(); // The caller has to know that the build was aborted
         } catch (ExecutionException ex) {
             // Ignore
         } finally {
@@ -626,7 +627,8 @@ public class Utils {
             log(logger, Messages.SENDING_COMMAND_FAILED(command, e));
             e.printStackTrace(logger);
         } catch (InterruptedException e) {
-            // Ignore; the caller should handle shutdown
+            // The caller should handle shutdown, so it has to know
+            Thread.currentThread().interrupt();
         } catch (ExecutionException e) {
             // Exception thrown while trying to execute command
             if (command.equals("kill") && e.getCause() instanceof SocketException) {
