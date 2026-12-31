@@ -51,6 +51,15 @@ class AdbShellCommandsTest {
     }
 
     @Test
+    void testLogcatCommand() {
+        for (int level : new int[] {3, 22, 25}) {
+            assertAdbShellCommand("-s dummyId shell logcat -v threadtime MyTag:D *:S",
+                    SdkCliCommandFactory.getAdbShellCommandForAPILevel(level)
+                            .getLogcatCommand("dummyId", "-v threadtime MyTag:D *:S"));
+        }
+    }
+
+    @Test
     void testSetLogCatFormatToTimeCommand() {
         assertAdbShellCommand("-s dummyId shell logcat -v time",
                 SdkCliCommandFactory.getAdbShellCommandForAPILevel(25).getSetLogCatFormatToTimeCommand("dummyId"));

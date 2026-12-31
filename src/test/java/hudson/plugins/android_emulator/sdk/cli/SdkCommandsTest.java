@@ -78,19 +78,19 @@ class SdkCommandsTest {
     }
 
     private void assertUpgradeParamsToAllToolVersions(final String expected, final String exptecedLegacy, final List<String> input) {
-        final SdkCliCommand installCmdV25_3 = SdkCliCommandFactory.getCommandsForSdk("25.3").getSdkInstallAndUpdateCommand("", input);
-        final SdkCliCommand installCmdV25 = SdkCliCommandFactory.getCommandsForSdk("25").getSdkInstallAndUpdateCommand("", input);
-        final SdkCliCommand installCmdV17 = SdkCliCommandFactory.getCommandsForSdk("17").getSdkInstallAndUpdateCommand("", input);
-        final SdkCliCommand installCmdV04 = SdkCliCommandFactory.getCommandsForSdk("4").getSdkInstallAndUpdateCommand("", input);
+        final SdkCliCommand installCmdV25_3 = SdkCliCommandFactory.getCommandsForSdk("25.3").getSdkInstallAndUpdateCommand(input);
+        final SdkCliCommand installCmdV25 = SdkCliCommandFactory.getCommandsForSdk("25").getSdkInstallAndUpdateCommand(input);
+        final SdkCliCommand installCmdV17 = SdkCliCommandFactory.getCommandsForSdk("17").getSdkInstallAndUpdateCommand(input);
+        final SdkCliCommand installCmdV04 = SdkCliCommandFactory.getCommandsForSdk("4").getSdkInstallAndUpdateCommand(input);
 
         assertEquals(Tool.SDKMANAGER, installCmdV25_3.getTool());
         assertEquals(Tool.ANDROID_LEGACY, installCmdV25.getTool());
         assertEquals(Tool.ANDROID_LEGACY, installCmdV17.getTool());
         assertEquals(Tool.ANDROID_LEGACY, installCmdV04.getTool());
 
-        assertEquals("update sdk -u -a  -t " + exptecedLegacy, installCmdV25.getArgs());
-        assertEquals("update sdk -u -a  -t " + exptecedLegacy, installCmdV17.getArgs());
-        assertEquals("update sdk -u -o  -t " + exptecedLegacy, installCmdV04.getArgs());
+        assertEquals("update sdk -u -a -t " + exptecedLegacy, installCmdV25.getArgs());
+        assertEquals("update sdk -u -a -t " + exptecedLegacy, installCmdV17.getArgs());
+        assertEquals("update sdk -u -o -t " + exptecedLegacy, installCmdV04.getArgs());
     }
 
     @Test

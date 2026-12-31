@@ -33,8 +33,14 @@ public class AdbShellCommandsCurrentBase implements AdbShellCommands {
     }
 
     @Override
+    @Deprecated
     public SdkCliCommand getSetLogCatFormatToTimeCommand(String deviceSerial) {
-        return getAdbShellCommand(deviceSerial, "logcat -v time");
+        return getLogcatCommand(deviceSerial, "-v time");
+    }
+
+    @Override
+    public SdkCliCommand getLogcatCommand(final String deviceSerial, final String arguments) {
+        return getAdbShellCommand(deviceSerial, "logcat " + arguments);
     }
 
     @Override

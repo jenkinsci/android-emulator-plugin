@@ -150,6 +150,10 @@ locate a usable set of SDK tools. If, after all these steps, the
 required Android SDK tools are not found and auto-installation is
 disabled, the build will be marked as "not built" and will stop.
 
+When Jenkins has an HTTP proxy configured, the SDK tools use it to
+download components. They don't support proxies that need a user name and
+password.
+
 ### Job configuration
 
 ##### Running on headless build machines
@@ -522,6 +526,9 @@ In the "APK file" field that appears, enter the filename of the APK you
 wish to install. When a build runs, the APK will be automatically
 installed after the emulator has started up.
 
+The installation is stopped after two minutes. If your APK needs longer,
+raise the "Timeout" field (in seconds).
+
 Note: It is also possible to use this build step without having started
 an emulator via this plugin — you can install an APK on an attached
 device or other emulator.
@@ -571,7 +578,13 @@ case the monkey information does not indicate success.
 
 Once the emulator is ready for use, its log is captured until the build
 finishes. This corresponds to the output of "`adb logcat -v time`", i.e.
-the main log output including timestamps.  
+the main log output including timestamps. To change that, set "Logcat
+arguments" in the advanced options of the emulator. For example,
+"`-v threadtime`" adds the process and thread ids, and
+"`-v time MyTag:D *:S`" only keeps the messages of `MyTag`. A value with
+spaces needs two kinds of quotes, because the shell on the device reads
+it too, for example `-v time -T "'01-01 00:00:00.000'"`.
+
 This will be archived automatically as a build artifact, with the name
 `logcat.txt`.
 

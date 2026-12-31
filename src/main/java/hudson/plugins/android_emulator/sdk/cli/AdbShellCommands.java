@@ -13,7 +13,19 @@ public interface AdbShellCommands {
 
     SdkCliCommand getClearMainLogCommand(final String deviceSerial);
 
+    /**
+     * @deprecated use {@link #getLogcatCommand(String, String)}
+     */
+    @Deprecated
     SdkCliCommand getSetLogCatFormatToTimeCommand(final String deviceSerial);
+
+    /**
+     * Prints the log of the device until the command is stopped.
+     *
+     * @param deviceSerial device to run adb command on
+     * @param arguments what to pass to {@code logcat}, such as the format and filters
+     */
+    SdkCliCommand getLogcatCommand(final String deviceSerial, final String arguments);
     SdkCliCommand getLogMessageCommand(final String deviceSerial, final String logMessage);
 
     SdkCliCommand getSendKeyEventCommand(final String deviceSerial, final AndroidKeyEvent keyEvent);
