@@ -268,8 +268,8 @@ public class AndroidEmulator extends BuildWrapper implements Serializable {
             return null;
         }
 
-        // SDK Tools not found, or does not match expected download version, if we should manage SDK
-        if ((!sdkFound || !Constants.isLatestVersion(androidSdk)) && descriptor.shouldInstallSdk) {
+        // SDK Tools not found, or older than the version we download, if we should manage SDK
+        if ((!sdkFound || !Constants.isRecentEnough(androidSdk)) && descriptor.shouldInstallSdk) {
             // Ok, let's download and install the SDK Tools
             if (!sdkFound) {
                 log(logger, Messages.INSTALLING_SDK());
