@@ -4,11 +4,17 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.io.IOException;
 import java.net.InetAddress;
+import java.net.ServerSocket;
 import java.net.Socket;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.Collections;
+import java.util.List;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import java.util.stream.Stream;
 
 import org.jenkinsci.plugins.workflow.cps.CpsFlowDefinition;
 import org.jenkinsci.plugins.workflow.job.WorkflowJob;
@@ -33,8 +39,6 @@ import jenkins.plugin.android.emulator.tools.AndroidSDKInstallation;
 @DisabledOnOs(value = OS.WINDOWS, disabledReason = "The stub SDK tools are shell scripts")
 class AndroidEmulatorBuildTest {
 
-    private static final int REPORT_PORT = 55000;
-
     private JenkinsRule j;
 
     @TempDir
@@ -46,19 +50,19 @@ class AndroidEmulatorBuildTest {
         createTool("platform-tools/adb", "");
         createTool("tools/bin/avdmanager", "");
         createTool("tools/bin/sdkmanager", "");
-        createTool("emulator/emulator", "printf '%s\\n' \"$@\" > '" + sdk + "/args.tmp'\nmv '" + sdk + "/args.tmp' '" + sdk + "/args'\n");
+        createTool("emulator/emulator", "printf '%s\\n' \"$@\" > '" + sdk + "'/tmp.$$\nmv '" + sdk + "'/tmp.$$ '" + sdk + "'/args.$$\n");
         j.jenkins.getDescriptorByType(AndroidSDKInstallation.DescriptorImpl.class).setInstallations(
                 new AndroidSDKInstallation("sdk", sdk.toString(), Collections.emptyList(), null));
     }
 
     @Test
     void waitIsLimitedByDefault() throws Exception {
-        assertThat(emulatorArguments("")).contains("-report-console tcp:" + REPORT_PORT + ",max=60");
+        assertThat(emulatorArguments("")).anyMatch(a -> a.matches("-report-console tcp:\\d+,max=60"));
     }
 
     @Test
     void waitUsesAdbTimeoutInSeconds() throws Exception {
-        assertThat(emulatorArguments(", adbTimeout: 120")).contains("-report-console tcp:" + REPORT_PORT + ",max=120");
+        assertThat(emulatorArguments(", adbTimeout: 120")).anyMatch(a -> a.matches("-report-console tcp:\\d+,max=120"));
     }
 
     @Test
@@ -74,7 +78,7 @@ class AndroidEmulatorBuildTest {
 
         emulatorArguments(", commandLineOptions: '-tcpdump ${CAPTURES}/a.cap -logcat \"*:e my:d\"'");
 
-        assertThat(Files.readAllLines(sdk.resolve("args"), StandardCharsets.UTF_8))
+        assertThat(Files.readAllLines(argumentFiles().get(0), StandardCharsets.UTF_8))
                 .endsWith("-tcpdump", "/tmp/my -captures/a.cap", "-logcat", "*:e my:d");
     }
 
@@ -98,36 +102,84 @@ class AndroidEmulatorBuildTest {
                 .isEqualTo("-timezone Europe/Paris");
     }
 
+    @Test
+    void portsInUseAreSkipped() throws Exception {
+        List<ServerSocket> sockets = new ArrayList<>();
+        try {
+            // Another emulator can be running already, which is fine too
+            for (int port : new int[] {5554, 5557, 55000}) {
+                try {
+                    sockets.add(new ServerSocket(port, 1, InetAddress.getLoopbackAddress()));
+                } catch (IOException inUse) {
+                    // skipped as well
+                }
+            }
+
+            String[] arguments = emulatorArguments("");
+
+            assertThat(arguments).noneMatch(a -> a.matches("-ports 555[46],.*"))
+                    .noneMatch(a -> a.contains("tcp:55000,"))
+                    .anyMatch(a -> a.matches("-ports \\d+,\\d+"));
+        } finally {
+            for (ServerSocket socket : sockets) {
+                socket.close();
+            }
+        }
+    }
+
+    @Test
+    void parallelEmulatorsGetTheirOwnPorts() throws Exception {
+        WorkflowJob job = j.createProject(WorkflowJob.class);
+        job.setDefinition(new CpsFlowDefinition("node { parallel(a: { " + step("a", "") + " { echo \"a=${env.ANDROID_SERIAL}"
+                + " ${env.ANDROID_AVD_NAME}\" } }, b: { " + step("b", "") + " { echo \"b=${env.ANDROID_SERIAL}"
+                + " ${env.ANDROID_AVD_NAME}\" } }) }", true));
+        WorkflowRun run = job.scheduleBuild2(0).waitForStart();
+        reportPortUntilEnd(run);
+        j.assertBuildStatusSuccess(j.waitForCompletion(run));
+
+        Matcher a = Pattern.compile("a=(emulator-\\d+) a").matcher(JenkinsRule.getLog(run));
+        Matcher b = Pattern.compile("b=(emulator-\\d+) b").matcher(JenkinsRule.getLog(run));
+        assertThat(a.find()).isTrue();
+        assertThat(b.find()).isTrue();
+        assertThat(a.group(1)).isNotEqualTo(b.group(1));
+    }
+
     /** Runs the step, reports a port as the emulator would, and returns the arguments the emulator got. */
     private String[] emulatorArguments(String parameters) throws Exception {
         WorkflowJob job = j.createProject(WorkflowJob.class);
-        job.setDefinition(new CpsFlowDefinition("node { androidEmulator(emulatorTool: 'sdk', osVersion: 'android-34',"
-                + " targetABI: 'x86_64', screenDensity: '420', screenResolution: '1080x1920', avdName: 'test',"
-                + " homeLocationStrategy: workspace()" + parameters + ") { } }", true));
+        job.setDefinition(new CpsFlowDefinition("node { " + step("test", parameters) + " { } }", true));
         WorkflowRun run = job.scheduleBuild2(0).waitForStart();
         reportPortUntilEnd(run);
         j.waitForCompletion(run);
 
-        // The build doesn't wait for the emulator process.
-        Path arguments = sdk.resolve("args");
-        for (int i = 0; i < 100 && !Files.exists(arguments); i++) {
-            Thread.sleep(100);
-        }
-        return Files.readString(arguments, StandardCharsets.UTF_8).trim().replace('\n', ' ').split(" (?=-)");
+        return Files.readString(argumentFiles().get(0), StandardCharsets.UTF_8).trim().replace('\n', ' ').split(" (?=-)");
     }
 
-    /**
-     * The port is fixed, so another test class may use it at the same time.
-     * That can end the wait early or take a report, but not change the arguments.
-     */
-    private void reportPortUntilEnd(WorkflowRun run) throws InterruptedException {
+    private static String step(String avdName, String parameters) {
+        return "androidEmulator(emulatorTool: 'sdk', osVersion: 'android-34', targetABI: 'x86_64',"
+                + " screenDensity: '420', screenResolution: '1080x1920', avdName: '" + avdName + "',"
+                + " homeLocationStrategy: workspace()" + parameters + ")";
+    }
+
+    /** Connects to the port that each stub emulator was told to use, until the build ends. */
+    private void reportPortUntilEnd(WorkflowRun run) throws Exception {
         while (run.isBuilding()) {
-            try (Socket socket = new Socket(InetAddress.getLoopbackAddress(), REPORT_PORT)) {
-                socket.getOutputStream().write("5554\n".getBytes(StandardCharsets.UTF_8));
-            } catch (IOException notListening) {
-                // try again
+            for (Path arguments : argumentFiles()) {
+                Matcher port = Pattern.compile("tcp:(\\d+),").matcher(Files.readString(arguments, StandardCharsets.UTF_8));
+                assertThat(port.find()).isTrue();
+                try (Socket socket = new Socket(InetAddress.getLoopbackAddress(), Integer.parseInt(port.group(1)))) {
+                    socket.getOutputStream().write("5554\n".getBytes(StandardCharsets.UTF_8));
+                } catch (IOException notListening) {
+                    // try again
+                }
             }
             Thread.sleep(100);
+        }
+    }
+
+    private List<Path> argumentFiles() throws IOException {
+        try (Stream<Path> files = Files.list(sdk)) {
+            return files.filter(f -> f.getFileName().toString().startsWith("args.")).toList();
         }
     }
 
