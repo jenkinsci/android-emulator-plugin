@@ -400,6 +400,7 @@ public class AndroidEmulator extends BuildWrapper implements Serializable {
         ForkOutputStream emulatorLogger = new ForkOutputStream(logger, emulatorOutput);
 
         final SdkCliCommand cmd = new SdkCliCommand(emuConfig.getExecutable(), emulatorArgs);
+        additionalEnvVars.put(KillEmulatorTask.COOKIE, emu.cookie());
         final Proc emulatorProcess = emu.getToolProcStarter(cmd, additionalEnvVars)
                 .stdout(emulatorLogger).stderr(logger).start();
         emu.setProcess(emulatorProcess);
@@ -638,14 +639,18 @@ public class AndroidEmulator extends BuildWrapper implements Serializable {
 
         // Stop emulator process
         log(emu.logger(), Messages.STOPPING_EMULATOR());
-        boolean killed = emu.sendCommand("kill");
+        emu.sendCommand("kill");
 
-        // Ensure the process is dead
-        if (!killed && emu.process().isAlive()) {
-            // Give up trying to kill it after a few seconds, in case it's deadlocked
-            killed = Utils.killProcess(emu.process(), KILL_PROCESS_TIMEOUT_MS);
-            if (!killed) {
-                log(emu.logger(), Messages.EMULATOR_SHUTDOWN_FAILED());
+        // The result of the command doesn't tell whether the process has ended, so check that.
+        // If it is still there after a few seconds, kill it, and force it if it ignores that too.
+        if (!emu.waitForExit(KILL_PROCESS_TIMEOUT_MS)) {
+            Utils.killProcess(emu.process(), KILL_PROCESS_TIMEOUT_MS);
+            if (emu.process().isAlive()) {
+                log(emu.logger(), Messages.FORCING_EMULATOR_TO_STOP());
+                emu.killForcibly();
+                if (!emu.waitForExit(KILL_PROCESS_TIMEOUT_MS)) {
+                    log(emu.logger(), Messages.EMULATOR_SHUTDOWN_FAILED());
+                }
             }
         }
 
