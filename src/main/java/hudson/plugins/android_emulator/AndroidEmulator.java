@@ -16,6 +16,7 @@ import hudson.model.BuildListener;
 import hudson.model.Computer;
 import hudson.model.Node;
 import hudson.model.Result;
+import hudson.model.TaskListener;
 import hudson.plugins.android_emulator.sdk.AndroidSdk;
 import hudson.plugins.android_emulator.sdk.Tool;
 import hudson.plugins.android_emulator.sdk.cli.AdbShellCommands;
@@ -274,7 +275,7 @@ public class AndroidEmulator extends BuildWrapper implements Serializable {
             }
 
             try {
-                androidSdk = SdkInstaller.install(launcher, listener, androidSdkHome);
+                androidSdk = SdkInstaller.install(build.getEnvironment(TaskListener.NULL), launcher, listener, androidSdkHome);
             } catch (SdkInstallationException e) {
                 log(logger, Messages.SDK_INSTALLATION_FAILED(), e);
                 build.setResult(Result.NOT_BUILT);
@@ -288,7 +289,7 @@ public class AndroidEmulator extends BuildWrapper implements Serializable {
 
         // Install the required SDK components for the desired platform, if necessary
         if (descriptor.shouldInstallSdk) {
-            SdkInstaller.installDependencies(logger, launcher, androidSdk, emuConfig);
+            SdkInstaller.installDependencies(logger, build.getEnvironment(TaskListener.NULL), launcher, androidSdk, emuConfig);
         }
 
         // Ok, everything looks good.. let's go
@@ -312,7 +313,8 @@ public class AndroidEmulator extends BuildWrapper implements Serializable {
             throw new IllegalStateException("Channel is not configured");
         }
         try {
-            Callable<Boolean, AndroidEmulatorException> task = emuConfig.getEmulatorCreationTask(androidSdk, listener);
+            Callable<Boolean, AndroidEmulatorException> task = emuConfig.getEmulatorCreationTask(
+                    build.getEnvironment(TaskListener.NULL), androidSdk, listener);
             emulatorAlreadyExists = channel.call(task);
         } catch (EmulatorDiscoveryException ex) {
             log(logger, Messages.CANNOT_START_EMULATOR(ex.getMessage()));
