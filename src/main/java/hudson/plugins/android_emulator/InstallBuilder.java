@@ -15,9 +15,12 @@ import hudson.plugins.android_emulator.sdk.cli.SdkCliCommand;
 import hudson.plugins.android_emulator.sdk.cli.SdkCliCommandFactory;
 import hudson.plugins.android_emulator.util.Utils;
 import hudson.tasks.Builder;
+import hudson.util.FormValidation;
 import hudson.util.ForkOutputStream;
 import net.sf.json.JSONObject;
 import org.kohsuke.stapler.DataBoundConstructor;
+import org.kohsuke.stapler.DataBoundSetter;
+import org.kohsuke.stapler.QueryParameter;
 import org.kohsuke.stapler.StaplerRequest;
 
 import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
@@ -30,8 +33,8 @@ import java.util.regex.Pattern;
 
 public class InstallBuilder extends AbstractBuilder {
 
-    /** Maximum time to wait, in milliseconds, for an APK to install. */
-    private static final int INSTALL_TIMEOUT = 2 * 60 * 1000;
+    /** Default maximum time to wait, in seconds, for an APK to install. */
+    private static final int DEFAULT_INSTALL_TIMEOUT = 2 * 60;
 
     /** Path to the APK to be installed, relative to the workspace. */
     private final String apkFile;
@@ -41,6 +44,9 @@ public class InstallBuilder extends AbstractBuilder {
 
     /** Whether to fail the build if installation isn't successful. */
     private final boolean failOnInstallFailure;
+
+    /** Maximum time to wait, in seconds, for the APK to install; zero means the default. */
+    private int installTimeout;
 
     @DataBoundConstructor
     @SuppressWarnings("hiding")
@@ -60,6 +66,15 @@ public class InstallBuilder extends AbstractBuilder {
 
     public boolean shouldFailBuildOnFailure() {
         return failOnInstallFailure;
+    }
+
+    public int getInstallTimeout() {
+        return installTimeout > 0 ? installTimeout : DEFAULT_INSTALL_TIMEOUT;
+    }
+
+    @DataBoundSetter
+    public void setInstallTimeout(int installTimeout) {
+        this.installTimeout = installTimeout;
     }
 
     @Override
@@ -118,7 +133,7 @@ public class InstallBuilder extends AbstractBuilder {
         final SdkCliCommand sdkInstallApkCmd = SdkCliCommandFactory.getCommandsForSdk(androidSdk)
                 .getAdbInstallPackageCommand(deviceIdentifier, apkPath.getName());
         Utils.runAndroidTool(launcher, build.getEnvironment(TaskListener.NULL), forkStream, logger,
-                androidSdk, sdkInstallApkCmd, apkPath.getParent(), INSTALL_TIMEOUT);
+                androidSdk, sdkInstallApkCmd, apkPath.getParent(), getInstallTimeout() * 1000L);
 
         Pattern p = Pattern.compile("^Success$", Pattern.MULTILINE);
         boolean success = p.matcher(stdout.toString()).find();
@@ -142,6 +157,10 @@ public class InstallBuilder extends AbstractBuilder {
         public boolean configure(final StaplerRequest req, final JSONObject formData) {
             save();
             return true;
+        }
+
+        public FormValidation doCheckInstallTimeout(@QueryParameter String value) {
+            return FormValidation.validatePositiveInteger(value);
         }
 
         @Override
