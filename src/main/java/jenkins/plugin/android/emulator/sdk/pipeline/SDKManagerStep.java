@@ -9,6 +9,7 @@ import org.kohsuke.stapler.DataBoundConstructor;
 
 import com.google.common.collect.ImmutableSet;
 
+import edu.umd.cs.findbugs.annotations.CheckForNull;
 import edu.umd.cs.findbugs.annotations.NonNull;
 
 import hudson.EnvVars;
@@ -49,7 +50,7 @@ public class SDKManagerStep extends AbstractCLIStep {
     private static final long serialVersionUID = -1557453962312014910L;
 
     @DataBoundConstructor
-    public SDKManagerStep(@NonNull String emulatorTool, @NonNull HomeLocator homeLocationStrategy, @NonNull String arguments) {
+    public SDKManagerStep(@NonNull String emulatorTool, @CheckForNull HomeLocator homeLocationStrategy, @NonNull String arguments) {
         super(emulatorTool, homeLocationStrategy, arguments);
     }
 

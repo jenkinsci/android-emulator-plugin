@@ -9,6 +9,7 @@ import org.kohsuke.stapler.DataBoundConstructor;
 
 import com.google.common.collect.ImmutableSet;
 
+import edu.umd.cs.findbugs.annotations.CheckForNull;
 import edu.umd.cs.findbugs.annotations.NonNull;
 
 import hudson.EnvVars;
@@ -45,7 +46,7 @@ public class AVDManagerStep extends AbstractCLIStep {
     private static final long serialVersionUID = -9142762434729619710L;
 
     @DataBoundConstructor
-    public AVDManagerStep(@NonNull String emulatorTool, @NonNull HomeLocator homeLocationStrategy, @NonNull String arguments) {
+    public AVDManagerStep(@NonNull String emulatorTool, @CheckForNull HomeLocator homeLocationStrategy, @NonNull String arguments) {
         super(emulatorTool, homeLocationStrategy, arguments);
     }
 

@@ -52,7 +52,7 @@ abstract class AbstractCLIStepExecution extends SynchronousNonBlockingStepExecut
         sdk.buildEnvVars(env);
 
         // configure home location
-        FilePath homeLocation = homeLocationStrategy.locate(workspace);
+        FilePath homeLocation = homeLocationStrategy.locate(workspace, env);
         HomeLocator.buildEnvVars(homeLocation, env);
 
         return doRun(sdk, listener, env);

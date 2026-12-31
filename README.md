@@ -339,17 +339,18 @@ SDK tool of the same name, and take the same three parameters as `adb`
 above. `homeLocationStrategy` sets where the `.android` directory goes:
 
 -   `workspace()`: in the job's workspace
--   `home()`: in the default location
+-   `executor()`: in a directory for each executor, in the agent's root
+    directory
+-   `home()`: in the home directory of the user that runs the agent. This is
+    the default
 
 Before you use these steps, note that:
 
 -   `androidEmulator` deletes any existing AVD that has the same `avdName`
     in the same `.android` directory, with its data. Use a name that no
     other AVD has.
--   The `adb` step fails if `homeLocationStrategy` is missing. Set it on
-    all four steps.
--   `homeLocationStrategy: executor()` doesn't work in a Pipeline: the step
-    fails with a `NullPointerException`.
+-   Inside `androidEmulator`, set the same `homeLocationStrategy` on the
+    other steps. They don't take it from `androidEmulator`.
 -   Without `adbTimeout` (in seconds), `androidEmulator` has no time limit
     when it waits for the emulator to start. `adbTimeout` doesn't cover the
     steps inside the block, so the example puts `adb` in a `timeout`.

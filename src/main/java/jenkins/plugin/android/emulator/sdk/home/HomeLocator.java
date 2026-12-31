@@ -57,6 +57,18 @@ public abstract class HomeLocator extends AbstractDescribableImpl<HomeLocator> i
      */
     public abstract FilePath locate(@NonNull FilePath workspace);
 
+    /**
+     * Same as {@link #locate(FilePath)}, for strategies that also need the
+     * environment of the build.
+     *
+     * @param workspace the workspace file path locator
+     * @param env the environment of the build
+     * @return the same as {@link #locate(FilePath)}
+     */
+    public FilePath locate(@NonNull FilePath workspace, @NonNull EnvVars env) {
+        return locate(workspace);
+    }
+
     @Override
     public HomeLocatorDescriptor getDescriptor() {
         return (HomeLocatorDescriptor) super.getDescriptor();
