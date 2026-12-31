@@ -1,6 +1,7 @@
 package hudson.plugins.android_emulator;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import hudson.model.FreeStyleBuild;
 import hudson.model.FreeStyleProject;
@@ -49,6 +50,13 @@ class LogcatArgumentsTest {
         assertThat(archivedLog(j, "-v threadtime MyTag:D *:S")).isEqualTo("arguments: -v threadtime MyTag:D *:S");
     }
 
+    @Test
+    @DisabledOnOs(value = OS.WINDOWS, disabledReason = "The stub SDK tools are shell scripts")
+    void quotesForTheDeviceAreKept(JenkinsRule j) throws Exception {
+        assertThat(archivedLog(j, "-v time -T \"'01-01 00:00:00.000'\""))
+                .isEqualTo("arguments: -v time -T '01-01 00:00:00.000'");
+    }
+
     private FreeStyleProject createJob(JenkinsRule j, String logcatArguments) throws IOException {
         FreeStyleProject project = j.createFreeStyleProject();
         AndroidEmulator emulator = new AndroidEmulator(null, "5.0", "160", "WVGA", null, null,
@@ -61,6 +69,8 @@ class LogcatArgumentsTest {
 
     /** Runs a job with a stub logcat that prints its arguments, and returns the archived log. */
     private String archivedLog(JenkinsRule j, String logcatArguments) throws Exception {
+        assumeTrue(System.getenv("ANDROID_SDK_HOME") == null && System.getenv("ANDROID_AVD_HOME") == null,
+                "The emulator would be created outside the test directory");
         for (String directory : new String[] {"emulator", "platform-tools", "tools/bin", "platforms/android-21"}) {
             Files.createDirectories(sdk.resolve(directory));
         }

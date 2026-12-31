@@ -106,7 +106,7 @@
           <f:entry title="${%Emulator options}" field="commandLineOptions" description="${%Will be given when starting the Android &lt;tt>emulator&lt;/tt> executable}">
             <f:textbox />
           </f:entry>
-          <f:entry title="${%Logcat arguments}" field="logcatArguments" description="${%Format and filters for the archived log, e.g. &lt;tt>-v threadtime MyTag:D *:S&lt;/tt>}">
+          <f:entry title="${%Logcat arguments}" field="logcatArguments" description="${%Format and filters for the archived log, e.g. &lt;tt>-v threadtime MyTag:D *:S&lt;/tt>. Put values with spaces in double and single quotes: &lt;tt>&quot;&apos;a b&apos;&quot;&lt;/tt>}">
             <f:textbox default="-v time" />
           </f:entry>
           <f:entry title="${%Emulator executable}" field="executable">
