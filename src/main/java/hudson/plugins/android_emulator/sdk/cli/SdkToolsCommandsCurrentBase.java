@@ -15,7 +15,7 @@ import hudson.plugins.android_emulator.sdk.Tool;
 public class SdkToolsCommandsCurrentBase implements SdkToolsCommands {
 
     @Override
-    public SdkCliCommand getSdkInstallAndUpdateCommand(final String proxySettings, final List<String> components) {
+    public SdkCliCommand getSdkInstallAndUpdateCommand(final List<String> components) {
         List<String> complist = new ArrayList<>(components.size());
 
         for (final String component : components) {

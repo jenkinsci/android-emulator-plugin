@@ -330,8 +330,9 @@ public class AndroidEmulator extends BuildWrapper implements Serializable {
             return null;
         }
 
-        // Update emulator configuration with desired hardware properties
-        if (!emuConfig.isNamedEmulator() && hardwareProperties.length != 0) {
+        // Update emulator configuration with desired hardware properties.
+        // This is also needed without any, to undo those of an earlier build
+        if (!emuConfig.isNamedEmulator()) {
             Callable<Void, IOException> task = emuConfig.getEmulatorConfigTask(hardwareProperties, listener);
             channel.call(task);
         }
@@ -348,6 +349,8 @@ public class AndroidEmulator extends BuildWrapper implements Serializable {
         }
 
         final AndroidEmulatorContext emu = new AndroidEmulatorContext(build, launcher, listener, androidSdk);
+        // An existing AVD may be in a folder that the user has set, but one we created is not
+        emu.setAvdInSdkHome(!emuConfig.isNamedEmulator());
 
         // We manually start the adb-server so that later commands will not have to start it,
         // allowing them to complete faster.

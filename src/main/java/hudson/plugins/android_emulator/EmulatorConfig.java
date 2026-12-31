@@ -26,6 +26,7 @@ import java.io.IOException;
 import java.io.OutputStream;
 import java.io.PrintStream;
 import java.io.Serializable;
+import java.util.ArrayList;
 import java.util.Locale;
 import java.util.Map;
 import java.util.regex.Pattern;
@@ -704,11 +705,20 @@ class EmulatorConfig implements Serializable {
     /**
      * A task that updates the hardware properties of this AVD config.
      *
+     * The original values are kept in the same file, so that properties which are no longer wanted
+     * can be undone, e.g. after a change to the job or when another job uses the same AVD.
+     *
      * Throws an IOException if the AVD's config could not be read or written.
      */
     private final class EmulatorConfigTask extends MasterToSlaveCallable<Void, IOException> {
 
         private static final long serialVersionUID = 1L;
+
+        /** Prefix of entries that hold the value a property had before we changed it. */
+        private static final String ORIGINAL_PREFIX = "jenkins.original.";
+
+        /** Prefix of entries that mark a property which was not in the file before we added it. */
+        private static final String ADDED_PREFIX = "jenkins.added.";
 
         private final HardwareProperty[] hardwareProperties;
         private final BuildListener listener;
@@ -725,15 +735,31 @@ class EmulatorConfig implements Serializable {
             }
 
             final File homeDir = Utils.getAndroidSdkHomeDirectory(androidSdkHome);
+            if (hardwareProperties.length == 0 && !getAvdConfigFile(homeDir).exists()) {
+                return null;
+            }
 
             // Parse the AVD's config
             Map<String, String> configValues;
             configValues = parseAvdConfigFile(homeDir);
 
+            // Undo what earlier builds changed
+            final boolean restored = restoreOriginalValues(configValues);
+            if (!restored && hardwareProperties.length == 0) {
+                return null;
+            }
+
             // Insert any hardware properties we want to override
-            AndroidEmulator.log(logger, Messages.SETTING_HARDWARE_PROPERTIES());
+            if (hardwareProperties.length != 0) {
+                AndroidEmulator.log(logger, Messages.SETTING_HARDWARE_PROPERTIES());
+            }
             for (HardwareProperty prop : hardwareProperties) {
                 AndroidEmulator.log(logger, String.format("%s: %s", prop.key, prop.value), true);
+                if (!configValues.containsKey(prop.key)) {
+                    configValues.put(ADDED_PREFIX + prop.key, "yes");
+                } else if (!configValues.containsKey(ADDED_PREFIX + prop.key)) {
+                    configValues.putIfAbsent(ORIGINAL_PREFIX + prop.key, configValues.get(prop.key));
+                }
                 configValues.put(prop.key, prop.value);
             }
 
@@ -741,6 +767,22 @@ class EmulatorConfig implements Serializable {
             writeAvdConfigFile(homeDir, configValues);
 
             return null;
+        }
+
+        /** @return Whether there was anything to restore. */
+        private boolean restoreOriginalValues(Map<String, String> configValues) {
+            boolean restored = false;
+            for (String key : new ArrayList<>(configValues.keySet())) {
+                if (key.startsWith(ORIGINAL_PREFIX)) {
+                    configValues.put(key.substring(ORIGINAL_PREFIX.length()), configValues.remove(key));
+                    restored = true;
+                } else if (key.startsWith(ADDED_PREFIX)) {
+                    configValues.remove(key);
+                    configValues.remove(key.substring(ADDED_PREFIX.length()));
+                    restored = true;
+                }
+            }
+            return restored;
         }
     }
 

@@ -150,6 +150,10 @@ locate a usable set of SDK tools. If, after all these steps, the
 required Android SDK tools are not found and auto-installation is
 disabled, the build will be marked as "not built" and will stop.
 
+When Jenkins has an HTTP proxy configured, the SDK tools use it to
+download components. They don't support proxies that need a user name and
+password.
+
 ### Job configuration
 
 ##### Running on headless build machines
@@ -521,6 +525,9 @@ step" and choose "**Install Android package**".
 In the "APK file" field that appears, enter the filename of the APK you
 wish to install. When a build runs, the APK will be automatically
 installed after the emulator has started up.
+
+The installation is stopped after two minutes. If your APK needs longer,
+raise the "Timeout" field (in seconds).
 
 Note: It is also possible to use this build step without having started
 an emulator via this plugin — you can install an APK on an attached
