@@ -3,6 +3,8 @@ package hudson.plugins.android_emulator;
 import java.io.IOException;
 import java.io.PrintStream;
 import java.util.List;
+import java.util.UUID;
+import java.util.concurrent.TimeUnit;
 
 import org.jvnet.hudson.plugins.port_allocator.PortAllocationManager;
 
@@ -15,6 +17,7 @@ import hudson.model.AbstractBuild;
 import hudson.model.BuildListener;
 import hudson.model.Computer;
 import hudson.model.TaskListener;
+import hudson.remoting.VirtualChannel;
 import hudson.plugins.android_emulator.sdk.AndroidSdk;
 import hudson.plugins.android_emulator.sdk.cli.SdkCliCommand;
 import hudson.plugins.android_emulator.util.Utils;
@@ -33,6 +36,7 @@ public class AndroidEmulatorContext {
 
 	private PortAllocationManager portAllocator;
 	private Proc emulatorProcess;
+	private final String cookie = UUID.randomUUID().toString();
 
 	private AndroidSdk sdk;
 	private boolean avdInSdkHome;
@@ -93,6 +97,36 @@ public class AndroidEmulatorContext {
 
         // Set the emulator qualifier based on the telnet port
         serial = String.format("emulator-%d", userPort);
+    }
+
+    /** @return the value of {@link KillEmulatorTask#COOKIE} for the processes of this emulator */
+    String cookie() {
+        return cookie;
+    }
+
+    /**
+     * Waits for the emulator process to end.
+     *
+     * @param timeoutMs how long to wait, in milliseconds
+     * @return whether the process has ended
+     */
+    boolean waitForExit(int timeoutMs) throws IOException, InterruptedException {
+        final long end = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(timeoutMs);
+        while (emulatorProcess.isAlive()) {
+            if (System.nanoTime() >= end) {
+                return false;
+            }
+            Thread.sleep(200);
+        }
+        return true;
+    }
+
+    /** Kills the emulator and the processes it has started, without giving them a chance to refuse. */
+    void killForcibly() throws IOException, InterruptedException {
+        final VirtualChannel channel = launcher.getChannel();
+        if (channel != null) {
+            channel.call(new KillEmulatorTask(cookie));
+        }
     }
 
     /**

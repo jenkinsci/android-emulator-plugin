@@ -1,6 +1,11 @@
 package hudson.plugins.android_emulator.util;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 import java.io.BufferedReader;
 import java.io.File;
@@ -18,6 +23,9 @@ import org.apache.commons.lang3.SystemUtils;
 import org.jvnet.hudson.test.Issue;
 
 import hudson.EnvVars;
+import hudson.Launcher;
+import hudson.Proc;
+import hudson.remoting.VirtualChannel;
 import org.junit.jupiter.api.Test;
 
 class UtilsTest {
@@ -365,6 +373,37 @@ class UtilsTest {
     private void assertEnvironmentDisablesAudioDriver(final EnvVars envDisableAudio) {
         assertTrue(envDisableAudio.containsKey(ENV_VAR_NAME_QEMU_AUDIO_DRIVER));
         assertEquals(ENV_VAR_VALUE_QEMU_AUDIO_DRIVER_NONE, envDisableAudio.get(ENV_VAR_NAME_QEMU_AUDIO_DRIVER));
+    }
+
+    @Test
+    void abortWhileKillingIsNotLost() throws Exception {
+        Proc hung = mock(Proc.class);
+        doAnswer(call -> {
+            Thread.sleep(10_000);
+            return null;
+        }).when(hung).kill();
+
+        Thread.currentThread().interrupt();
+        boolean killed = Utils.killProcess(hung, 10_000);
+
+        assertTrue(Thread.interrupted());
+        assertFalse(killed);
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void abortWhileSendingCommandIsNotLost() throws Exception {
+        hudson.remoting.Future<Boolean> future = mock(hudson.remoting.Future.class);
+        when(future.get(anyLong(), any())).thenThrow(new InterruptedException());
+        VirtualChannel channel = mock(VirtualChannel.class);
+        when(channel.<Boolean, Exception>callAsync(any())).thenReturn(future);
+        Launcher launcher = mock(Launcher.class);
+        when(launcher.getChannel()).thenReturn(channel);
+
+        boolean sent = Utils.sendEmulatorCommand(launcher, System.out, 5554, "kill", 10_000);
+
+        assertTrue(Thread.interrupted());
+        assertFalse(sent);
     }
 
     /**

@@ -417,6 +417,7 @@ public class AndroidEmulator extends BuildWrapper implements Serializable {
         ForkOutputStream emulatorLogger = new ForkOutputStream(logger, emulatorOutput);
 
         final SdkCliCommand cmd = new SdkCliCommand(emuConfig.getExecutable(), emulatorArgs);
+        additionalEnvVars.put(KillEmulatorTask.COOKIE, emu.cookie());
         final Proc emulatorProcess = emu.getToolProcStarter(cmd, additionalEnvVars)
                 .stdout(emulatorLogger).stderr(logger).start();
         emu.setProcess(emulatorProcess);
@@ -659,36 +660,43 @@ public class AndroidEmulator extends BuildWrapper implements Serializable {
 
         // Stop emulator process
         log(emu.logger(), Messages.STOPPING_EMULATOR());
-        boolean killed = emu.sendCommand("kill");
-
-        // Ensure the process is dead
-        if (!killed && emu.process().isAlive()) {
-            // Give up trying to kill it after a few seconds, in case it's deadlocked
-            killed = Utils.killProcess(emu.process(), KILL_PROCESS_TIMEOUT_MS);
-            if (!killed) {
+        InterruptedException interruption = null;
+        try {
+            stopEmulator(emu);
+        } catch (InterruptedException e) {
+            // The build was aborted while we waited: don't wait any longer, but do clean up the rest
+            interruption = e;
+            try {
+                emu.killForcibly();
+            } catch (IOException | InterruptedException | RuntimeException ex) {
                 log(emu.logger(), Messages.EMULATOR_SHUTDOWN_FAILED());
             }
+        } catch (IOException | RuntimeException e) {
+            log(emu.logger(), Messages.EMULATOR_SHUTDOWN_FAILED());
         }
 
-        // Clean up logging process
-        if (logcatProcess != null) {
-            stopLogcat(logcatProcess, logcatStream, emu.launcher().getListener());
-
-            // Archive the logs
-            if (logcatFile.length() != 0 && artifactManager != null && launcher != null && listener != null) {
-                log(emu.logger(), Messages.ARCHIVING_LOG());
-                final FilePath workspace = logcatFile.getParent();
-                final Map<String, String> artifacts = Collections.singletonMap("logcat.txt", logcatFile.getName());
-                artifactManager.archive(workspace, launcher, listener, artifacts);
+        // Whatever goes wrong with the log, stop adb and give the ports back
+        try {
+            try {
+                finishLogcat(emu, logcatProcess, logcatFile, logcatStream, artifactManager, launcher, listener);
+            } finally {
+                try {
+                    final SdkCliCommand killCmd = SdkCliCommandFactory.getCommandsForSdk(androidSdk).getAdbKillServerCommand();
+                    emu.getProcStarter(emu.getToolCommand(killCmd)).join();
+                } finally {
+                    emu.cleanUp();
+                }
             }
-            logcatFile.delete();
+        } catch (IOException | InterruptedException | RuntimeException e) {
+            // A problem here must not hide that the build was aborted
+            if (interruption != null) {
+                interruption.addSuppressed(e);
+            } else if (e instanceof InterruptedException) {
+                interruption = (InterruptedException) e;
+            } else {
+                throw e;
+            }
         }
-
-        final SdkCliCommand killCmd = SdkCliCommandFactory.getCommandsForSdk(androidSdk).getAdbKillServerCommand();
-        ArgumentListBuilder adbKillCmd = emu.getToolCommand(killCmd);
-        emu.getProcStarter(adbKillCmd).join();
-
-        emu.cleanUp();
 
         // Delete the emulator, if required
         if (deleteAfterBuild) {
@@ -704,24 +712,87 @@ public class AndroidEmulator extends BuildWrapper implements Serializable {
                 log(emu.logger(), Messages.FAILED_TO_DELETE_AVD(ex.getLocalizedMessage()));
             }
         }
+
+        if (interruption != null) {
+            throw interruption;
+        }
+    }
+
+    /** Stops logcat and archives its output. */
+    private static void finishLogcat(AndroidEmulatorContext emu, @Nullable Proc logcatProcess,
+            @Nullable FilePath logcatFile, @Nullable OutputStream logcatStream, @Nullable ArtifactManager artifactManager,
+            @Nullable Launcher launcher, @Nullable BuildListener listener) throws IOException, InterruptedException {
+        if (logcatProcess == null) {
+            return;
+        }
+        InterruptedException interruption = null;
+        try {
+            stopLogcat(logcatProcess, logcatStream, emu.launcher().getListener());
+            throwIfInterrupted();
+        } catch (InterruptedException e) {
+            interruption = e; // Keep the log of an aborted build too
+        }
+
+        // Archive the logs
+        if (logcatFile.length() != 0 && artifactManager != null && launcher != null && listener != null) {
+            log(emu.logger(), Messages.ARCHIVING_LOG());
+            final FilePath workspace = logcatFile.getParent();
+            final Map<String, String> artifacts = Collections.singletonMap("logcat.txt", logcatFile.getName());
+            artifactManager.archive(workspace, launcher, listener, artifacts);
+        }
+        logcatFile.delete();
+        if (interruption != null) {
+            throw interruption;
+        }
+    }
+
+    /** Stops the emulator process, by force if it does not end by itself. */
+    private static void stopEmulator(AndroidEmulatorContext emu) throws IOException, InterruptedException {
+        emu.sendCommand("kill");
+        throwIfInterrupted();
+
+        // The result of the command doesn't tell whether the process has ended, so check that.
+        // If it is still there after a few seconds, kill it, and force it if it ignores that too.
+        if (!emu.waitForExit(KILL_PROCESS_TIMEOUT_MS)) {
+            Utils.killProcess(emu.process(), KILL_PROCESS_TIMEOUT_MS);
+            throwIfInterrupted();
+            if (emu.process().isAlive()) {
+                log(emu.logger(), Messages.FORCING_EMULATOR_TO_STOP());
+            }
+        }
+
+        // Always do this: a process that the emulator started can still run after the emulator has ended
+        emu.killForcibly();
+        if (!emu.waitForExit(KILL_PROCESS_TIMEOUT_MS)) {
+            log(emu.logger(), Messages.EMULATOR_SHUTDOWN_FAILED());
+        }
+    }
+
+    private static void throwIfInterrupted() throws InterruptedException {
+        if (Thread.interrupted()) {
+            throw new InterruptedException();
+        }
     }
 
     /** Waits until the output of logcat is complete, and closes the file. */
     static void stopLogcat(Proc process, OutputStream stream, TaskListener listener) throws IOException, InterruptedException {
-        if (process.isAlive()) {
-            // This should have stopped when the emulator was,
-            // but if not attempt to kill the process manually.
-            // First, give it a final chance to finish cleanly.
-            Thread.sleep(3 * 1000);
-            if (process.isAlive()) {
-                Utils.killProcess(process, KILL_PROCESS_TIMEOUT_MS);
-            }
-        }
-        // A process that has ended can still have output on its way to the file
-        process.joinWithTimeout(KILL_PROCESS_TIMEOUT_MS, TimeUnit.MILLISECONDS, listener);
         try {
-            stream.close();
-        } catch (IOException ignore) {}
+            if (process.isAlive()) {
+                // This should have stopped when the emulator was,
+                // but if not attempt to kill the process manually.
+                // First, give it a final chance to finish cleanly.
+                Thread.sleep(3 * 1000);
+                if (process.isAlive()) {
+                    Utils.killProcess(process, KILL_PROCESS_TIMEOUT_MS);
+                }
+            }
+            // A process that has ended can still have output on its way to the file
+            process.joinWithTimeout(KILL_PROCESS_TIMEOUT_MS, TimeUnit.MILLISECONDS, listener);
+        } finally {
+            try {
+                stream.close();
+            } catch (IOException ignore) {}
+        }
     }
 
     /**
