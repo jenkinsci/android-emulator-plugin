@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assumptions.assumeThat;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import hudson.EnvVars;
+import hudson.FilePath;
 import hudson.ProxyConfiguration;
 import hudson.matrix.Axis;
 import hudson.matrix.AxisList;
@@ -200,13 +201,53 @@ class BuildEnvironmentTest {
     }
 
     @Test
-    void commaInCustomWorkspaceOfMatrixJobIsReported() throws Exception {
+    void emulatorStartsThroughLinkWhenWorkspaceHasComma() throws Exception {
         createCurrentSdk();
+        Path environment = recordEmulatorEnvironment();
 
-        MatrixRun run = runMatrixJob(temp.resolve("ws") + "/${JOB_NAME}-${BUILD_NUMBER}", null);
+        MatrixRun run = runMatrixJob(temp.resolve("ws") + "/${JOB_NAME}", null);
 
-        assertThat(run.getWorkspace().getRemote()).contains("density=160,os=5.0");
+        String workspace = run.getWorkspace().getRemote();
+        assertThat(workspace).contains("density=160,os=5.0");
+        j.assertLogNotContains("there is a comma", run);
+        String home = homeOfEmulator(environment);
+        assertThat(home).doesNotContain(",");
+        assertThat(Path.of(home).toRealPath()).isEqualTo(Path.of(workspace).toRealPath());
+        assertThat(run.getWorkspace().child(".android/avd").list("*.avd/config.ini")).hasSize(1);
+    }
+
+    @Test
+    void avdFromBeforeTheLinkIsStartedThroughIt() throws Exception {
+        createCurrentSdk();
+        Path environment = recordEmulatorEnvironment();
+        MatrixRun run = runMatrixJob(temp.resolve("ws") + "/${JOB_NAME}", null);
+        FilePath avds = run.getWorkspace().child(".android/avd");
+        avds.child("old.ini").write("target=android-21\npath=" + avds.getRemote() + "/old.avd\n", "UTF-8");
+
+        MatrixProject project = (MatrixProject) run.getParent().getParent();
+        project.scheduleBuild2(0).get(60, TimeUnit.SECONDS);
+
+        assertThat(avds.child("old.ini").readToString())
+                .isEqualTo("target=android-21\npath=" + homeOfEmulator(environment) + "/.android/avd/old.avd\n");
+    }
+
+    @Test
+    void commaIsReportedWithoutLink() throws Exception {
+        createCurrentSdk();
+        Files.writeString(j.jenkins.getRootDir().toPath().resolve("android-emulator-homes"), "not a folder");
+
+        MatrixRun run = runMatrixJob(temp.resolve("ws") + "/${JOB_NAME}", null);
+
         j.assertLogContains("there is a comma in the path of its files: " + run.getWorkspace().getRemote(), run);
+    }
+
+    /** Every start of the emulator must have used the same home. */
+    private static String homeOfEmulator(Path environment) throws IOException {
+        List<String> homes = Files.readAllLines(environment).stream().distinct().toList();
+        assertThat(homes).hasSize(1);
+        String home = homes.get(0).split("\\|")[0];
+        assertThat(homes.get(0)).isEqualTo(home + "|" + home + "/.android/|" + home + "/.android/avd/");
+        return home;
     }
 
     @Test

@@ -22,6 +22,7 @@ import hudson.plugins.android_emulator.sdk.Tool;
 import hudson.plugins.android_emulator.sdk.cli.AdbShellCommands;
 import hudson.plugins.android_emulator.sdk.cli.SdkCliCommand;
 import hudson.plugins.android_emulator.sdk.cli.SdkCliCommandFactory;
+import hudson.plugins.android_emulator.util.CommaFreeHome;
 import hudson.plugins.android_emulator.util.Utils;
 import hudson.plugins.android_emulator.util.ValidationResult;
 import hudson.remoting.Callable;
@@ -240,9 +241,14 @@ public class AndroidEmulator extends BuildWrapper implements Serializable {
         // Build emulator config, ensuring that variables expand to valid SDK values
         EmulatorConfig emuConfig;
         boolean shouldKeepInWorkspace = descriptor.shouldKeepInWorkspace && Util.fixEmptyAndTrim(avdName) == null;
-        final String androidSdkHome = (envVars != null && shouldKeepInWorkspace 
+        String sdkHome = (envVars != null && shouldKeepInWorkspace 
                 ? envVars.get(Constants.ENV_VAR_JENKINS_WORKSPACE)
                 : envVars.containsKey(Constants.ENV_VAR_ANDROID_SDK_HOME) ? envVars.get(Constants.ENV_VAR_ANDROID_SDK_HOME) : System.getProperty("user.home"));
+        if (Util.fixEmptyAndTrim(avdName) == null) {
+            // An existing AVD stays where the user has put it, but one we create can use a link
+            sdkHome = CommaFreeHome.of(new FilePath(launcher.getChannel(), sdkHome)).getRemote();
+        }
+        final String androidSdkHome = sdkHome;
         try {
             emuConfig = EmulatorConfig.create(avdName, osVersion, screenDensity,
                 screenResolution, deviceLocale, sdCardSize, wipeData, showWindow, useSnapshots,

@@ -52,7 +52,8 @@ class AndroidEmulatorBuildTest {
     }
 
     @Test
-    void commaInPathOfEmulatorIsReported() throws Exception {
+    void emulatorStartsThroughLinkWhenWorkspaceHasComma() throws Exception {
+        createTool("emulator/emulator", "echo \"$ANDROID_AVD_HOME\" > '" + sdk + "/home.tmp'\nmv '" + sdk + "/home.tmp' '" + sdk + "/home'\n");
         WorkflowJob job = j.createProject(WorkflowJob.class);
         job.setDefinition(new CpsFlowDefinition("node { ws('" + sdk + "/a,b') { androidEmulator(emulatorTool: 'sdk',"
                 + " osVersion: 'android-34', targetABI: 'x86_64', screenDensity: '420', screenResolution: '1080x1920',"
@@ -61,7 +62,16 @@ class AndroidEmulatorBuildTest {
         reportPortUntilEnd(run);
         j.waitForCompletion(run);
 
-        j.assertLogContains("there is a comma in the path of its files: " + sdk + "/a,b", run);
+        // The build doesn't wait for the emulator process.
+        Path recorded = sdk.resolve("home");
+        for (int i = 0; i < 100 && !Files.exists(recorded); i++) {
+            Thread.sleep(100);
+        }
+        String avdHome = Files.readString(recorded).trim();
+        assertThat(avdHome).doesNotContain(",");
+        assertThat(Path.of(avdHome).toRealPath()).isEqualTo(sdk.resolve("a,b/.android/avd").toRealPath());
+        assertThat(sdk.resolve("a,b/.android/avd/test.ini")).content().contains("path=" + avdHome + "/test.avd");
+        j.assertLogNotContains("there is a comma", run);
     }
 
     @Test
