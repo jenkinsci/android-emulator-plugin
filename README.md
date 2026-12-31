@@ -351,9 +351,9 @@ Before you use these steps, note that:
     other AVD has.
 -   Inside `androidEmulator`, set the same `homeLocationStrategy` on the
     other steps. They don't take it from `androidEmulator`.
--   Without `adbTimeout` (in seconds), `androidEmulator` has no time limit
-    when it waits for the emulator to start. `adbTimeout` doesn't cover the
-    steps inside the block, so the example puts `adb` in a `timeout`.
+-   `androidEmulator` waits up to 60 seconds for the emulator to start. Set
+    `adbTimeout` (in seconds) to change that. It doesn't cover the steps
+    inside the block, so the example puts `adb` in a `timeout`.
 -   `wait-for-device` returns when `adb` can reach the emulator, which can
     be before Android has finished booting.
 -   Ports are fixed, so run only one `androidEmulator` at a time on each
