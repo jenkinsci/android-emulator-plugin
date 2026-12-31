@@ -344,6 +344,8 @@ public class AndroidEmulator extends BuildWrapper implements Serializable {
         }
 
         final AndroidEmulatorContext emu = new AndroidEmulatorContext(build, launcher, listener, androidSdk);
+        // An existing AVD may be in a folder that the user has set, but one we created is not
+        emu.setAvdInSdkHome(!emuConfig.isNamedEmulator());
 
         // We manually start the adb-server so that later commands will not have to start it,
         // allowing them to complete faster.
