@@ -1,0 +1,228 @@
+package hudson.plugins.android_emulator;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assumptions.assumeThat;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
+
+import hudson.EnvVars;
+import hudson.model.Action;
+import hudson.model.Cause;
+import hudson.model.EnvironmentContributingAction;
+import hudson.model.FreeStyleBuild;
+import hudson.model.FreeStyleProject;
+import hudson.model.InvisibleAction;
+import hudson.model.JDK;
+import hudson.model.Run;
+import hudson.plugins.android_emulator.builder.ProjectPrerequisitesInstaller;
+import hudson.plugins.android_emulator.builder.UpdateProjectBuilder;
+import hudson.slaves.EnvironmentVariablesNodeProperty;
+import hudson.slaves.EnvironmentVariablesNodeProperty.Entry;
+import java.io.File;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.concurrent.TimeUnit;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.DisabledOnOs;
+import org.junit.jupiter.api.condition.OS;
+import org.junit.jupiter.api.io.TempDir;
+import org.jvnet.hudson.test.JenkinsRule;
+import org.jvnet.hudson.test.SingleFileSCM;
+import org.jvnet.hudson.test.junit.jupiter.WithJenkins;
+
+/**
+ * Checks that the SDK tools run with the environment of the build, using shell scripts in place
+ * of the real tools. Each script records the Java installation it would have used.
+ */
+@WithJenkins
+@DisabledOnOs(value = OS.WINDOWS, disabledReason = "The stub SDK tools are shell scripts")
+class BuildEnvironmentTest {
+
+    private JenkinsRule j;
+
+    @TempDir
+    private Path temp;
+
+    private Path sdk;
+    private Path jdk;
+    private Path toolLog;
+
+    @BeforeEach
+    void setUp(JenkinsRule rule) throws Exception {
+        assumeTrue(System.getenv("ANDROID_SDK_HOME") == null && System.getenv("ANDROID_AVD_HOME") == null,
+                "The environment of this process decides where AVDs are created");
+        j = rule;
+        sdk = temp.resolve("sdk");
+        jdk = temp.resolve("jdk");
+        toolLog = temp.resolve("tools.log");
+
+        script(jdk.resolve("bin/java"), "exit 0");
+        j.jenkins.setJDKs(List.of(new JDK("job-jdk", jdk.toString())));
+
+        AndroidEmulator.DescriptorImpl descriptor =
+                j.jenkins.getDescriptorByType(AndroidEmulator.DescriptorImpl.class);
+        descriptor.androidHome = sdk.toString();
+        descriptor.shouldInstallSdk = true;
+        descriptor.shouldKeepInWorkspace = true;
+    }
+
+    @Test
+    void emulatorSetupUsesJdkOfJob() throws Exception {
+        createCurrentSdk();
+
+        runEmulatorJob();
+
+        assertToolsUsedJdkOfJob("avdmanager list", "sdkmanager --sdk_root", "avdmanager create");
+    }
+
+    @Test
+    void emulatorSetupUsesPathAdditionsOfBuild() throws Exception {
+        createCurrentSdk();
+        Path tool = temp.resolve("tool");
+        script(tool.resolve("java"), "exit 0");
+
+        runEmulatorJob(new PathAddition(tool.toString()));
+
+        assertThat(Files.readAllLines(toolLog))
+                .anyMatch(call -> call.startsWith("avdmanager create"))
+                .allSatisfy(call -> assertThat(call).endsWith(" java=" + tool.resolve("java")));
+    }
+
+    @Test
+    void avdIsCreatedWhereThePluginLooksForIt() throws Exception {
+        createCurrentSdk();
+        String elsewhere = temp.resolve("elsewhere").toString();
+        j.jenkins.getGlobalNodeProperties().add(new EnvironmentVariablesNodeProperty(
+                new Entry("ANDROID_SDK_HOME", elsewhere),
+                new Entry("ANDROID_AVD_HOME", elsewhere),
+                new Entry("ANDROID_USER_HOME", elsewhere)));
+
+        FreeStyleBuild build = runEmulatorJob();
+
+        assertThat(temp.resolve("elsewhere")).doesNotExist();
+        assertThat(build.getWorkspace().child(".android/avd").list("*.avd/config.ini")).hasSize(1);
+    }
+
+    @Test
+    void emulatorSetupUnsetsVariablesTheBuildLeavesEmpty() throws Exception {
+        assumeThat(System.getenv("HOME")).isNotEmpty();
+        createCurrentSdk();
+        Path home = temp.resolve("home.log");
+        Path avdManager = sdk.resolve("cmdline-tools/bin/avdmanager");
+        String createsAvd = Files.readString(avdManager);
+        script(avdManager, "[ \"$1\" != create ] || echo \"${HOME-unset}\" >> '" + home + "'", createsAvd);
+        j.jenkins.getGlobalNodeProperties().add(new EnvironmentVariablesNodeProperty(new Entry("HOME", "")));
+
+        runEmulatorJob();
+
+        assertThat(Files.readAllLines(home)).isNotEmpty().containsOnly("unset");
+    }
+
+    @Test
+    void projectPrerequisitesUseJdkOfJob() throws Exception {
+        createCurrentSdk();
+        FreeStyleProject project = createJob();
+        project.setScm(new SingleFileSCM("project.properties", "target=android-21\n"));
+        project.getBuildersList().add(new ProjectPrerequisitesInstaller());
+
+        project.scheduleBuild2(0).get(60, TimeUnit.SECONDS);
+
+        assertToolsUsedJdkOfJob("avdmanager list", "sdkmanager --sdk_root");
+    }
+
+    @Test
+    void projectUpdateUsesJdkOfJob() throws Exception {
+        createLegacySdk();
+        FreeStyleProject project = createJob();
+        project.setScm(new SingleFileSCM("project.properties", "target=android-21\n"));
+        project.getBuildersList().add(new UpdateProjectBuilder());
+
+        project.scheduleBuild2(0).get(60, TimeUnit.SECONDS);
+
+        assertToolsUsedJdkOfJob("android list", "android update sdk", "android update project");
+    }
+
+    private FreeStyleProject createJob() throws IOException {
+        FreeStyleProject project = j.createFreeStyleProject();
+        project.setJDK(j.jenkins.getJDK("job-jdk"));
+        return project;
+    }
+
+    /** Runs a job that creates an emulator. The stub emulator exits at once, so it never boots. */
+    private FreeStyleBuild runEmulatorJob(Action... actions) throws Exception {
+        FreeStyleProject project = createJob();
+        AndroidEmulator emulator = new AndroidEmulator(null, "5.0", "160", "WVGA", null, null,
+                null, false, false, false, false, 0, 0, null, "x86", null, null, null);
+        emulator.setAdbTimeout(1); // Without a timeout, the plugin waits forever for the emulator
+        project.getBuildWrappersList().add(emulator);
+        FreeStyleBuild build = project.scheduleBuild2(0, new Cause.UserIdCause(), actions).get(60, TimeUnit.SECONDS);
+        j.assertLogContains("Starting Android emulator", build);
+        return build;
+    }
+
+    private void assertToolsUsedJdkOfJob(String... expectedCommands) throws IOException {
+        List<String> calls = Files.readAllLines(toolLog);
+        for (String command : expectedCommands) {
+            assertThat(calls).anyMatch(call -> call.startsWith(command));
+        }
+        String expected = "JAVA_HOME=" + jdk + " java=" + jdk.resolve("bin/java");
+        assertThat(calls).allSatisfy(call -> assertThat(call).endsWith(expected));
+    }
+
+    /** Creates an SDK that the plugin sees as the version it would otherwise install itself. */
+    private void createCurrentSdk() throws IOException {
+        createDirectories("emulator", "platform-tools", "tools/bin", "platforms/android-21");
+        Files.writeString(sdk.resolve("tools/source.properties"),
+                "Pkg.Revision=2.1\nPkg.Path=cmdline-tools;2.1\n");
+        script(sdk.resolve("platform-tools/adb"), "exit 0");
+        script(sdk.resolve("emulator/emulator"), "exit 0");
+        script(sdk.resolve("cmdline-tools/bin/sdkmanager"), recordCall());
+        // Like the real tool, prefer ANDROID_AVD_HOME over ANDROID_SDK_HOME
+        script(sdk.resolve("cmdline-tools/bin/avdmanager"), recordCall(),
+                "[ \"$1\" = create ] || exit 0",
+                "while [ \"$1\" != -n ]; do shift; done",
+                "avd=\"${ANDROID_AVD_HOME:-${ANDROID_SDK_HOME:-$HOME}/.android/avd}/$2.avd\"",
+                "mkdir -p \"$avd\" && : > \"$avd/config.ini\"");
+    }
+
+    private void createLegacySdk() throws IOException {
+        createDirectories("platform-tools", "tools", "platforms/android-21");
+        Files.writeString(sdk.resolve("tools/source.properties"), "Pkg.Revision=25.2.5\nPkg.Path=tools\n");
+        script(sdk.resolve("platform-tools/adb"), "exit 0");
+        script(sdk.resolve("tools/emulator"), "exit 0");
+        script(sdk.resolve("tools/android"), recordCall());
+    }
+
+    private void createDirectories(String... names) throws IOException {
+        for (String name : names) {
+            Files.createDirectories(sdk.resolve(name));
+        }
+    }
+
+    private String recordCall() {
+        return "echo \"$(basename \"$0\") $1 $2 JAVA_HOME=$JAVA_HOME java=$(command -v java)\" >> '" + toolLog + "'";
+    }
+
+    private static void script(Path path, String... lines) throws IOException {
+        Files.createDirectories(path.getParent());
+        Files.writeString(path, "#!/bin/sh\n" + String.join("\n", lines) + "\n");
+        File file = path.toFile();
+        assertThat(file.setExecutable(true)).isTrue();
+    }
+
+    /** Adds a directory to the PATH of a build, in the way that other plugins do. */
+    private static final class PathAddition extends InvisibleAction implements EnvironmentContributingAction {
+        private final String directory;
+
+        PathAddition(String directory) {
+            this.directory = directory;
+        }
+
+        @Override
+        public void buildEnvironment(Run<?, ?> run, EnvVars env) {
+            env.put("PATH+TOOL", directory);
+        }
+    }
+}

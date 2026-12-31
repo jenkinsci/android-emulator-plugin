@@ -8,6 +8,7 @@ import hudson.Launcher;
 import hudson.model.BuildListener;
 import hudson.model.Descriptor;
 import hudson.model.AbstractBuild;
+import hudson.model.TaskListener;
 import hudson.plugins.android_emulator.BuildNodeUnavailableException;
 import hudson.plugins.android_emulator.Messages;
 import hudson.plugins.android_emulator.sdk.AndroidSdk;
@@ -185,7 +186,8 @@ public class UpdateProjectBuilder extends AbstractBuilder {
             }
 
             if (!updateProjectCmd.isNoopCmd()) {
-                Utils.runAndroidTool(launcher, logger, logger, androidSdk, updateProjectCmd, dir);
+                Utils.runAndroidTool(launcher, build.getEnvironment(TaskListener.NULL), logger, logger,
+                        androidSdk, updateProjectCmd, dir);
             }
         }
 
