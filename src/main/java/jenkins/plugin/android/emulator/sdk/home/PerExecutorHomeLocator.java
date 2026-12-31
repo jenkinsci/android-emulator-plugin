@@ -72,6 +72,10 @@ public class PerExecutorHomeLocator extends HomeLocator {
         if (rootPath == null || executorNumber == null) {
             throw new IllegalStateException(Messages.nodeNotAvailable());
         }
+        // A build can change the variable, and it must not lead to another directory.
+        if (!executorNumber.matches("\\d+")) {
+            throw new IllegalStateException("EXECUTOR_NUMBER is not a number: " + executorNumber);
+        }
         return rootPath.child("android_" + executorNumber);
     }
 

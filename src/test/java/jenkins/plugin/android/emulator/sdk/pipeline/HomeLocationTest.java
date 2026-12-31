@@ -20,6 +20,7 @@ import org.junit.jupiter.api.io.TempDir;
 import org.jvnet.hudson.test.JenkinsRule;
 import org.jvnet.hudson.test.junit.jupiter.WithJenkins;
 
+import hudson.model.Result;
 import jenkins.plugin.android.emulator.tools.AndroidSDKInstallation;
 
 /**
@@ -64,6 +65,16 @@ class HomeLocationTest {
 
         j.assertBuildStatusSuccess(run);
         assertThat(usedHome("adb")).isEqualTo(executorHome(run));
+    }
+
+    @Test
+    void executorLocationStaysInTheAgentDirectory() throws Exception {
+        WorkflowRun run = run("withEnv(['EXECUTOR_NUMBER=x/../../outside']) {"
+                + " adb emulatorTool: 'sdk', homeLocationStrategy: executor(), arguments: 'devices' }");
+
+        j.assertBuildStatus(Result.FAILURE, run);
+        j.assertLogContains("EXECUTOR_NUMBER is not a number", run);
+        assertThat(sdk.resolve("adb.home")).doesNotExist();
     }
 
     @Test
