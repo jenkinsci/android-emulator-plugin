@@ -57,6 +57,7 @@ public class EmulatorConfig {
     private String cardSize;
     private String targetABI;
     private List<HardwareProperty> hardwareProperties;
+    private List<String> commandLineOptions = new ArrayList<>();
     private int adbServerPort = AndroidSDKConstants.ADB_DEFAULT_SERVER_PORT;
     private int adbConnectionTimeout;
     private int reportConsolePort = 50000;
@@ -139,6 +140,14 @@ public class EmulatorConfig {
     
     public void setHardware(List<HardwareProperty> properties) {
         this.hardwareProperties = properties == null ? new ArrayList<>() : properties;
+    }
+
+    public List<String> getCommandLineOptions() {
+        return commandLineOptions;
+    }
+
+    public void setCommandLineOptions(List<String> options) {
+        this.commandLineOptions = options == null ? new ArrayList<>() : options;
     }
 
     public Collection<ValidationError> validate() {
