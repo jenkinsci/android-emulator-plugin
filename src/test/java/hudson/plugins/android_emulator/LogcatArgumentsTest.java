@@ -21,7 +21,7 @@ import org.junit.jupiter.api.io.TempDir;
 import org.jvnet.hudson.test.JenkinsRule;
 import org.jvnet.hudson.test.junit.jupiter.WithJenkins;
 
-/** Checks what the plugin passes to logcat, with shell scripts in place of the SDK tools. */
+/** Checks what the plugin does with a running emulator, with shell scripts in place of the SDK tools. */
 @WithJenkins
 class LogcatArgumentsTest {
 
@@ -57,6 +57,26 @@ class LogcatArgumentsTest {
                 .isEqualTo("arguments: -v time -T '01-01 00:00:00.000'");
     }
 
+    @Test
+    @DisabledOnOs(value = OS.WINDOWS, disabledReason = "The stub SDK tools are shell scripts")
+    void screenOfExistingEmulatorIsUnlocked(JenkinsRule j) throws Exception {
+        archivedLog(j, null);
+        Files.delete(sdk.resolve("args"));
+
+        FreeStyleBuild build = runJob(j, j.jenkins.getItemByFullName("test0", FreeStyleProject.class));
+
+        j.assertLogContains("Attempting to unlock emulator screen", build);
+        assertThat(Files.readAllLines(sdk.resolve("keys"))).containsExactly("82", "4");
+    }
+
+    @Test
+    void adbTimeoutHasDefault() {
+        AndroidEmulator emulator = new AndroidEmulator("name", null, null, null, null, null,
+                null, false, false, false, false, 0, 0, null, null, null, null, null);
+
+        assertThat(emulator.getAdbTimeout()).isEqualTo(60);
+    }
+
     private FreeStyleProject createJob(JenkinsRule j, String logcatArguments) throws IOException {
         FreeStyleProject project = j.createFreeStyleProject();
         AndroidEmulator emulator = new AndroidEmulator(null, "5.0", "160", "WVGA", null, null,
@@ -85,6 +105,7 @@ class LogcatArgumentsTest {
         script("platform-tools/adb", "case \"$*\" in\n"
                 + "*bootanim*|*bootcomplete*) echo stopped;;\n"
                 + "*'logcat -c') ;;\n"
+                + "*keyevent*) sleep 1 && echo \"${*##* }\" >> '" + sdk + "/keys';;\n"
                 + "*logcat*) echo \"arguments: ${*#*logcat }\";;\n"
                 + "esac\n");
         AndroidEmulator.DescriptorImpl descriptor =
@@ -92,10 +113,14 @@ class LogcatArgumentsTest {
         descriptor.androidHome = sdk.toString();
         descriptor.shouldKeepInWorkspace = true;
 
-        FreeStyleBuild build = createJob(j, logcatArguments).scheduleBuild2(0).waitForStart();
-        reportEmulatorStarted(build);
-        j.assertBuildStatus(Result.SUCCESS, j.waitForCompletion(build));
+        FreeStyleBuild build = runJob(j, createJob(j, logcatArguments));
         return Files.readString(build.getArtifactsDir().toPath().resolve("logcat.txt")).trim();
+    }
+
+    private FreeStyleBuild runJob(JenkinsRule j, FreeStyleProject project) throws Exception {
+        FreeStyleBuild build = project.scheduleBuild2(0).waitForStart();
+        reportEmulatorStarted(build);
+        return j.assertBuildStatus(Result.SUCCESS, j.waitForCompletion(build));
     }
 
     /** Tells the plugin that the emulator is running, as the real one does with -report-console. */
