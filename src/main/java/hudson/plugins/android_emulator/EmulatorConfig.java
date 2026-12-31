@@ -26,6 +26,7 @@ import java.io.IOException;
 import java.io.OutputStream;
 import java.io.PrintStream;
 import java.io.Serializable;
+import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Locale;
 import java.util.Map;
@@ -578,7 +579,11 @@ class EmulatorConfig implements Serializable {
                     procBuilder.environment().put(Constants.ENV_VAR_ANDROID_SDK_ROOT, androidSdk.getSdkRoot());
                 }
                 if (androidSdk.hasKnownHome()) {
-                    procBuilder.environment().putIfAbsent(Constants.ENV_VAR_ANDROID_SDK_HOME, androidSdk.getSdkHome());
+                    final String inheritedHome = procBuilder.environment().get(Constants.ENV_VAR_ANDROID_SDK_HOME);
+                    // The tool writes this path to the .ini file, so it must be the link if we use one
+                    if (inheritedHome == null || isSameFolder(inheritedHome, androidSdk.getSdkHome())) {
+                        procBuilder.environment().put(Constants.ENV_VAR_ANDROID_SDK_HOME, androidSdk.getSdkHome());
+                    }
                 }
                 // Stderr and Stdout can be fetched via getOutputStream
                 procBuilder.redirectErrorStream(true);
@@ -659,6 +664,13 @@ class EmulatorConfig implements Serializable {
 
             // Done!
             return false;
+        }
+
+        private boolean isSameFolder(String first, String second) throws IOException {
+            final File firstFolder = new File(first);
+            final File secondFolder = new File(second);
+            return firstFolder.exists() && secondFolder.exists()
+                    && Files.isSameFile(firstFolder.toPath(), secondFolder.toPath());
         }
 
         /**

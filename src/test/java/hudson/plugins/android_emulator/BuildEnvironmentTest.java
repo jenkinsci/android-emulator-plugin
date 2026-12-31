@@ -221,14 +221,38 @@ class BuildEnvironmentTest {
         createCurrentSdk();
         Path environment = recordEmulatorEnvironment();
         MatrixRun run = runMatrixJob(temp.resolve("ws") + "/${JOB_NAME}", null);
-        FilePath avds = run.getWorkspace().child(".android/avd");
-        avds.child("old.ini").write("target=android-21\npath=" + avds.getRemote() + "/old.avd\n", "UTF-8");
+        FilePath avdFile = run.getWorkspace().child(".android/avd").list("*.ini")[0];
+        String linked = avdFile.readToString();
+        String home = homeOfEmulator(environment);
+        assertThat(linked).startsWith("path=" + home + "/.android/avd/");
+        avdFile.write(linked.replace(home, run.getWorkspace().getRemote()), "UTF-8");
+        Files.delete(environment);
 
         MatrixProject project = (MatrixProject) run.getParent().getParent();
         project.scheduleBuild2(0).get(60, TimeUnit.SECONDS);
 
-        assertThat(avds.child("old.ini").readToString())
-                .isEqualTo("target=android-21\npath=" + homeOfEmulator(environment) + "/.android/avd/old.avd\n");
+        assertThat(homeOfEmulator(environment)).isEqualTo(home);
+        assertThat(avdFile.readToString()).isEqualTo(linked);
+    }
+
+    @Test
+    void newAvdUsesLinkWhenHomeOfAgentHasComma() throws Exception {
+        createCurrentSdk();
+        j.jenkins.getDescriptorByType(AndroidEmulator.DescriptorImpl.class).shouldKeepInWorkspace = false;
+        Path environment = recordEmulatorEnvironment();
+        Path agentHome = temp.resolve("home,1");
+        FreeStyleProject project = createJob();
+        project.setAssignedNode(j.createSlave("agent", null, new EnvVars("ANDROID_SDK_HOME", agentHome.toString())));
+        project.getBuildWrappersList().add(createEmulator("5.0", "160"));
+
+        FreeStyleBuild build = project.scheduleBuild2(0).get(60, TimeUnit.SECONDS);
+
+        j.assertLogContains("Starting Android emulator", build);
+        String home = homeOfEmulator(environment);
+        assertThat(home).doesNotContain(",");
+        FilePath[] avds = new FilePath(agentHome.toFile()).child(".android/avd").list("*.ini");
+        assertThat(avds).hasSize(1);
+        assertThat(avds[0].readToString()).startsWith("path=" + home + "/.android/avd/");
     }
 
     @Test
@@ -362,7 +386,8 @@ class BuildEnvironmentTest {
                 "[ \"$1\" = create ] || exit 0",
                 "while [ \"$1\" != -n ]; do shift; done",
                 "avd=\"${ANDROID_AVD_HOME:-${ANDROID_SDK_HOME:-$HOME}/.android/avd}/$2.avd\"",
-                "mkdir -p \"$avd\" && : > \"$avd/config.ini\"");
+                "mkdir -p \"$avd\" && : > \"$avd/config.ini\"",
+                "printf 'path=%s\\ntarget=android-21\\n' \"$avd\" > \"${avd%.avd}.ini\"");
     }
 
     private void createLegacySdk() throws IOException {
