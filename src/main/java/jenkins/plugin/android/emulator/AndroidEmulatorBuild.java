@@ -158,7 +158,6 @@ public class AndroidEmulatorBuild extends SimpleBuildWrapper {
                 .map(o -> Util.replaceMacro(o, env)) //
                 .collect(Collectors.toList()));
         config.setADBConnectionTimeout(getAdbTimeout() * 1000);
-        config.setReportPort(55000); // FIXME
 
         // validate input
         Collection<ValidationError> errors = config.validate();
@@ -167,7 +166,18 @@ public class AndroidEmulatorBuild extends SimpleBuildWrapper {
         }
 
         EmulatorRunner emulatorRunner = new EmulatorRunner(config, sdk.getToolLocator());
-        emulatorRunner.run(workspace, listener, env);
+        try (EmulatorPorts ports = EmulatorPorts.reserve(workspace)) {
+            config.setConsolePort(ports.getConsolePort());
+            config.setReportPort(ports.getReportPort());
+            emulatorRunner.run(workspace, listener, env);
+
+            String serial = "emulator-" + ports.getConsolePort();
+            contextEnv.put(Constants.ENV_VAR_ANDROID_SERIAL, serial);
+            contextEnv.put(Constants.ENV_VAR_ANDROID_AVD_DEVICE, serial);
+            contextEnv.put(Constants.ENV_VAR_ANDROID_AVD_USER_PORT, String.valueOf(ports.getConsolePort()));
+            contextEnv.put(Constants.ENV_VAR_ANDROID_AVD_ADB_PORT, String.valueOf(ports.getAdbPort()));
+            contextEnv.put(Constants.ENV_VAR_ANDROID_AVD_NAME, config.getAVDName());
+        }
     }
 
     /**

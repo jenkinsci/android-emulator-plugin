@@ -37,6 +37,7 @@ import hudson.FilePath;
 import hudson.model.AbstractDescribableImpl;
 import hudson.model.Computer;
 import hudson.plugins.android_emulator.Constants;
+import hudson.plugins.android_emulator.util.CommaFreeHome;
 import jenkins.plugin.android.emulator.AndroidSDKConstants;
 
 /**
@@ -78,9 +79,10 @@ public abstract class HomeLocator extends AbstractDescribableImpl<HomeLocator> i
         if (env == null) {
             env = new EnvVars();
         }
-        env.put(Constants.ENV_VAR_ANDROID_SDK_HOME, homeLocation.getRemote());
+        FilePath home = CommaFreeHome.of(homeLocation);
+        env.put(Constants.ENV_VAR_ANDROID_SDK_HOME, home.getRemote());
 
-        FilePath emulatorLocation = homeLocation.child(AndroidSDKConstants.ANDROID_CACHE);
+        FilePath emulatorLocation = home.child(AndroidSDKConstants.ANDROID_CACHE);
         env.put(AndroidSDKConstants.ENV_ANDROID_EMULATOR_HOME, emulatorLocation.getRemote());
 
         FilePath avdPath = emulatorLocation.child("avd");
