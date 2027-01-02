@@ -37,6 +37,12 @@
             <email>nfalco79@hotmail.com</email>
             <timezone>+1</timezone>
         </developer>
+        <developer>
+            <id>edengilbertus</id>
+            <name>Eden Gilbert Kiseka</name>
+            <email>edengilbertus@proton.me</email>
+            <timezone>+3</timezone>
+        </developer>
     </developers>
 
     <licenses>
